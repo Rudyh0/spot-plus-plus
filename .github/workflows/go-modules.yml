@@ -21,7 +21,7 @@ jobs:
       - run: go mod verify
       - name: Commit changes
         run: |
-          if git diff --quiet -- go.mod go.sum; then
+          if [ -z "$(git status --porcelain -- go.mod go.sum)" ]; then
             echo "go.mod and go.sum are up to date"
             exit 0
           fi

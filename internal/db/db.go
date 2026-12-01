@@ -1,0 +1,230 @@
+// Package db opens the SQLite database and runs the migrations.
+//
+// There is one writer connection (SQLite allows one writer at a time; the
+// retrieve worker writes in batches) and a pool of read-only connections, so
+// searches never wait for an import. WAL mode lets both run at the same time.
+package db
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	_ "github.com/mattn/go-sqlite3"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// DB holds the writer and the reader pool.
+type DB struct {
+	W    *sql.DB // single writer connection
+	R    *sql.DB // read-only pool
+	Path string
+}
+
+// Open opens (and creates) the database at path and migrates it to the
+// latest schema. Before migrating an existing database it writes a backup to
+// backupDir.
+func Open(path, backupDir string, log *slog.Logger) (*DB, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return nil, err
+	}
+	common := "_foreign_keys=on&_busy_timeout=15000&_synchronous=NORMAL"
+	w, err := sql.Open("sqlite3", "file:"+path+"?_journal_mode=WAL&_txlock=immediate&"+common)
+	if err != nil {
+		return nil, err
+	}
+	w.SetMaxOpenConns(1)
+	w.SetMaxIdleConns(1)
+	w.SetConnMaxLifetime(0)
+	if err := w.Ping(); err != nil {
+		w.Close()
+		return nil, fmt.Errorf("open database %s: %w", path, err)
+	}
+	if _, err := w.Exec(`PRAGMA journal_mode=WAL; PRAGMA cache_size=-32000; PRAGMA temp_store=MEMORY; PRAGMA mmap_size=268435456;`); err != nil {
+		w.Close()
+		return nil, err
+	}
+
+	d := &DB{W: w, Path: path}
+	if err := d.migrate(backupDir, log); err != nil {
+		w.Close()
+		return nil, err
+	}
+
+	r, err := sql.Open("sqlite3", "file:"+path+"?_query_only=1&"+common)
+	if err != nil {
+		w.Close()
+		return nil, err
+	}
+	n := runtime.NumCPU() * 2
+	if n < 4 {
+		n = 4
+	}
+	r.SetMaxOpenConns(n)
+	r.SetMaxIdleConns(n)
+	if _, err := r.Exec(`PRAGMA cache_size=-16000; PRAGMA temp_store=MEMORY; PRAGMA mmap_size=268435456;`); err != nil {
+		w.Close()
+		r.Close()
+		return nil, err
+	}
+	d.R = r
+	return d, nil
+}
+
+// Close closes both pools after an optimize pass.
+func (d *DB) Close() error {
+	_, _ = d.W.Exec(`PRAGMA optimize`)
+	err1 := d.R.Close()
+	err2 := d.W.Close()
+	return errors.Join(err1, err2)
+}
+
+// Tx runs fn in a write transaction.
+func (d *DB) Tx(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := d.W.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+type migration struct {
+	version int
+	name    string
+	sql     string
+}
+
+func loadMigrations() ([]migration, error) {
+	entries, err := fs.ReadDir(migrations, "migrations")
+	if err != nil {
+		return nil, err
+	}
+	var out []migration
+	for _, e := range entries {
+		name := e.Name()
+		v, err := strconv.Atoi(strings.SplitN(name, "_", 2)[0])
+		if err != nil {
+			return nil, fmt.Errorf("migration %s: bad name", name)
+		}
+		b, err := migrations.ReadFile("migrations/" + name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, migration{version: v, name: name, sql: string(b)})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].version < out[j].version })
+	return out, nil
+}
+
+// Version returns the schema version.
+func (d *DB) Version() (int, error) {
+	var v int
+	err := d.W.QueryRow(`PRAGMA user_version`).Scan(&v)
+	return v, err
+}
+
+func (d *DB) migrate(backupDir string, log *slog.Logger) error {
+	all, err := loadMigrations()
+	if err != nil {
+		return err
+	}
+	current, err := d.Version()
+	if err != nil {
+		return err
+	}
+	pending := 0
+	for _, m := range all {
+		if m.version > current {
+			pending++
+		}
+	}
+	if pending == 0 {
+		return nil
+	}
+	if current > 0 && backupDir != "" {
+		if err := os.MkdirAll(backupDir, 0o750); err != nil {
+			return err
+		}
+		dst := filepath.Join(backupDir, fmt.Sprintf("spotpp-v%d-before-migration-%s.db", current, time.Now().UTC().Format("20060102-150405")))
+		log.Info("backing up database before migration", "to", dst)
+		if _, err := d.W.Exec(`VACUUM INTO ?`, dst); err != nil {
+			return fmt.Errorf("backup before migration: %w", err)
+		}
+	}
+	for _, m := range all {
+		if m.version <= current {
+			continue
+		}
+		log.Info("migrating database", "version", m.version, "file", m.name)
+		tx, err := d.W.Begin()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(m.sql); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("migration %s: %w", m.name, err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, m.version)); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Backup writes a consistent copy of the database to dst.
+func (d *DB) Backup(ctx context.Context, dst string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+		return err
+	}
+	_, err := d.W.ExecContext(ctx, `VACUUM INTO ?`, dst)
+	return err
+}
+
+// IntegrityCheck runs SQLite's quick check and the FTS integrity checks.
+func (d *DB) IntegrityCheck(ctx context.Context) error {
+	var res string
+	if err := d.R.QueryRowContext(ctx, `PRAGMA quick_check`).Scan(&res); err != nil {
+		return err
+	}
+	if res != "ok" {
+		return fmt.Errorf("quick_check: %s", res)
+	}
+	for _, t := range []string{"spots_words", "spots_tri", "comments_words"} {
+		if _, err := d.W.ExecContext(ctx, fmt.Sprintf(`INSERT INTO %s(%s) VALUES('integrity-check')`, t, t)); err != nil {
+			return fmt.Errorf("%s: %w", t, err)
+		}
+	}
+	return nil
+}
+
+// Size returns the size in bytes of the database files.
+func (d *DB) Size() int64 {
+	var total int64
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if st, err := os.Stat(d.Path + suffix); err == nil {
+			total += st.Size()
+		}
+	}
+	return total
+}
