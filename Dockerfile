@@ -15,7 +15,7 @@ RUN mkdir -p /src/internal/web/dist && npm run build
 FROM golang:1.24-alpine AS server
 RUN apk add --no-cache build-base
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
@@ -23,7 +23,7 @@ COPY --from=web /src/internal/web/dist/ internal/web/dist/
 ARG VERSION=dev
 ARG COMMIT=none
 ARG DATE=unknown
-RUN CGO_ENABLED=1 go build -trimpath \
+RUN CGO_ENABLED=1 go build -tags sqlite_fts5 -trimpath \
       -ldflags "-s -w \
         -X github.com/rudyh0/spot-plus-plus/internal/version.Version=${VERSION} \
         -X github.com/rudyh0/spot-plus-plus/internal/version.Commit=${COMMIT} \

@@ -1,0 +1,32 @@
+# Updates go.sum through the official, checksum-verified module proxy.
+# Run it by hand (Actions → Go modules → Run workflow) after changing the
+# requirements in go.mod; it commits go.mod/go.sum when they changed.
+name: Go modules
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go mod tidy
+      - run: go mod verify
+      - name: Commit changes
+        run: |
+          if git diff --quiet -- go.mod go.sum; then
+            echo "go.mod and go.sum are up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add go.mod go.sum
+          git commit -m "Update go.sum"
+          git push

@@ -25,3 +25,7 @@ Thumbs.db
 # Test and coverage output
 coverage.out
 *.test
+
+# Local workspace overrides
+go.work
+go.work.sum
