@@ -1,0 +1,21 @@
+# Example installation: one container, one volume, one secret.
+# Create the secret once with:  openssl rand -base64 32 > spotpp_master_key
+services:
+  spotpp:
+    image: ghcr.io/rudyh0/spot-plus-plus:latest
+    container_name: spotpp
+    restart: unless-stopped
+    ports:
+      - "8384:8384"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Amsterdam
+    volumes:
+      - ./data:/data
+    secrets:
+      - spotpp_master_key
+
+secrets:
+  spotpp_master_key:
+    file: ./spotpp_master_key

@@ -1,0 +1,10 @@
+.git
+.github
+bin
+dev-data
+docs
+**/node_modules
+internal/web/dist/assets
+internal/web/dist/index.html
+spotpp_master_key
+data
