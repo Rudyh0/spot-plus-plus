@@ -6,6 +6,10 @@ All notable changes to Spot++ are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `:dev` image is built from the new `dev` branch; `main` is for releases.
+
 ### Fixed
 
 - The retrieve stopped with "short response" on articles that contain a bare line feed followed by a dot inside a line (spam comments on Spotnet). Only CRLF now ends a line, as RFC 3977 requires.

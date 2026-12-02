@@ -50,8 +50,8 @@ In the wizard, use server `127.0.0.1`, port `1119`, without TLS and without logi
 | --- | --- |
 | `latest` | Latest stable release |
 | `1.2.3`, `1.2` | A specific release |
-| `dev` | Latest commit on `main`; may be unstable |
-| `sha-<commit>` | One specific commit on `main` |
+| `dev` | Latest commit on the `dev` branch; may be unstable |
+| `sha-<commit>` | One specific commit on the `dev` branch |
 
 Images are built for `linux/amd64` and `linux/arm64` and published to `ghcr.io/rudyh0/spot-plus-plus`.
 

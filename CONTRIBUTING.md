@@ -2,8 +2,9 @@
 
 ## Branches
 
-- `main` is always buildable. Every push publishes the `:dev` image.
-- Work on a feature branch and open a pull request into `main`. The Build workflow runs the tests and builds the image without publishing it.
+- `dev` is where development happens. Every push publishes the `:dev` image.
+- `main` holds what is released. `dev` is merged into `main` for a release, and the version tag is set on `main`.
+- Larger work can go on a feature branch with a pull request into `dev`. The Build workflow runs the tests and builds the image without publishing it.
 
 ## Versioning
 

@@ -25,6 +25,7 @@ Spot++ is een moderne Spotnet-webclient en Newznab-indexer in één Docker-conta
 
 ## Werkwijze
 
+- Werk op de branch `dev`; elke push daar publiceert de `:dev`-image. `main` is alleen voor releases en gaat pas na akkoord van de eigenaar.
 - `go test ./...` en `npm run check` moeten slagen voordat je commit.
 - Werk `CHANGELOG.md` bij onder "Unreleased".
 - Releases: zie `CONTRIBUTING.md`.

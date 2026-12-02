@@ -1,7 +1,8 @@
 # Tests, builds and publishes Spot++.
 #
 #   pull request          → tests + image build (not published)
-#   push to main          → tests + ghcr.io/<owner>/spot-plus-plus:dev and :sha-<commit>
+#   push to dev           → tests + ghcr.io/<owner>/spot-plus-plus:dev and :sha-<commit>
+#   push to main          → tests + image build (not published); releases come from tags
 #   tag v1.2.3            → tests + :latest, :1.2.3, :1.2 and a GitHub release
 #   tag v1.3.0-beta.1     → tests + :1.3.0-beta.1 and a pre-release (no :latest)
 #
@@ -10,7 +11,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['v*.*.*']
   pull_request:
 
@@ -71,7 +72,7 @@ jobs:
       contents: write
       packages: write
     env:
-      PUBLISH: ${{ github.event_name == 'push' }}
+      PUBLISH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref_type == 'tag') }}
       IS_TAG: ${{ github.ref_type == 'tag' }}
       IS_PRERELEASE: ${{ contains(github.ref_name, '-') }}
     steps:
@@ -98,8 +99,8 @@ jobs:
           flavor: |
             latest=false
           tags: |
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/main' }}
-            type=sha,prefix=sha-,format=short,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
+            type=sha,prefix=sha-,format=short,enable=${{ github.ref == 'refs/heads/dev' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}},enable=${{ env.IS_PRERELEASE == 'false' }}
             type=raw,value=latest,enable=${{ env.IS_TAG == 'true' && env.IS_PRERELEASE == 'false' }}
