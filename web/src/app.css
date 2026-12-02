@@ -582,3 +582,10 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .emopick{display:flex;flex-wrap:wrap;gap:2px}
 .emo-btn{appearance:none;border:0;background:transparent;color:inherit;cursor:pointer;padding:0;width:32px;height:32px;border-radius:var(--radius-sm);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .emo-btn:hover,.emo-btn:focus-visible{background:var(--surface-2)}
+
+/* Version and update notice at the bottom of the navigation */
+.nav a.verline,.verline{display:flex;align-items:center;gap:8px;height:auto;min-height:36px;margin-top:6px;padding:6px 10px;font-weight:400;border-radius:var(--radius);font-size:12px;color:var(--muted);text-decoration:none}
+a.verline[href]:hover{background:var(--surface-2);color:var(--text-2)}
+.verline b{color:var(--accent);font-weight:600}
+.verline .dot.upd{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.msheet .verline{padding:12px 12px 4px}

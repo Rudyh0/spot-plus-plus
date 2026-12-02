@@ -216,3 +216,15 @@ export interface SavedSearch {
 export interface HistoryItem extends Spot {
   at: number
 }
+
+export interface UpdateStatus {
+  version: string
+  commit: string
+  channel: 'stable' | 'beta' | 'dev'
+  enabled: boolean
+  latest: string
+  available: boolean
+  url: string
+  checked_at: number
+  error: string
+}

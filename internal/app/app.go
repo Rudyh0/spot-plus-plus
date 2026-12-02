@@ -31,6 +31,7 @@ import (
 	"github.com/rudyh0/spot-plus-plus/internal/server"
 	"github.com/rudyh0/spot-plus-plus/internal/settings"
 	"github.com/rudyh0/spot-plus-plus/internal/store"
+	"github.com/rudyh0/spot-plus-plus/internal/updates"
 	"github.com/rudyh0/spot-plus-plus/internal/usenet"
 )
 
@@ -118,6 +119,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		Log: log, DB: d, DataDir: opt.DataDir, Secrets: box, Auth: a.Auth, Settings: set, Store: a.Store,
 		Retrieve: a.Retrieve, Downloads: a.Downloads, Images: a.Images, Cache: a.Cache, Usenet: a.Usenet,
 		Hub: a.Hub, Newznab: nz, ArrLog: arrLog, SetupToken: a.setupToken, Backup: a.backup,
+		Updates: updates.New(func() bool { return set.Get().UpdateCheck }),
 	}
 	nz.BaseURL = a.API.BaseURL
 	nz.Record = arrLog.Count
@@ -148,8 +150,9 @@ func (a *App) Start(ctx context.Context) error {
 	if err := a.Retrieve.Start(ctx); err != nil {
 		return err
 	}
-	a.wg.Add(2)
+	a.wg.Add(3)
 	go func() { defer a.wg.Done(); a.Downloads.Run(ctx) }()
+	go func() { defer a.wg.Done(); a.API.Updates.Run(ctx) }()
 	go func() {
 		defer a.wg.Done()
 		t := time.NewTicker(time.Hour)

@@ -54,6 +54,7 @@ type settingsPatch struct {
 	ClientUsername *string           `json:"client_username"`
 	ClientCats     map[string]string `json:"client_categories"`
 	Polling        *bool             `json:"progress_polling"`
+	UpdateCheck    *bool             `json:"update_check"`
 	PublicURL      *string           `json:"public_url"`
 	Language       *string           `json:"language"`
 	SessionDays    *int              `json:"session_days"`
@@ -219,6 +220,9 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 		}
 		if p.Polling != nil {
 			s.ProgressPolling = *p.Polling
+		}
+		if p.UpdateCheck != nil {
+			s.UpdateCheck = *p.UpdateCheck
 		}
 		if p.PublicURL != nil {
 			v := strings.TrimRight(strings.TrimSpace(*p.PublicURL), "/")

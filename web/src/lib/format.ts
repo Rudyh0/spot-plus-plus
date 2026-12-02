@@ -23,7 +23,8 @@ export function when(stamp: number): [string, string] {
   const mins = Math.round((now.getTime() - d.getTime()) / 60000)
   const y = new Date(now)
   y.setDate(y.getDate() - 1)
-  if (mins < 60 && mins >= 0) return [mins < 1 ? t('date.just_now') : t('date.minutes', { n: mins }), t('date.ago')]
+  if (mins < 1 && mins >= 0) return [t('date.just_now'), '']
+  if (mins < 60 && mins >= 0) return [t('date.minutes', { n: mins }), t('date.ago')]
   if (d.toDateString() === now.toDateString()) return [hhmm(d), t('date.today')]
   if (d.toDateString() === y.toDateString()) return [hhmm(d), t('date.yesterday')]
   const m = months()
@@ -33,7 +34,7 @@ export function when(stamp: number): [string, string] {
 
 export function whenText(stamp: number): string {
   const [a, b] = when(stamp)
-  return a + ' ' + b
+  return b ? a + ' ' + b : a
 }
 
 export function fullDate(stamp: number): string {

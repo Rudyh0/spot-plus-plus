@@ -1,7 +1,7 @@
 // Global app state.
 import { get, post, put, setCSRF, setIncognitoHeader } from './api'
 import { i18n, t } from './i18n.svelte'
-import type { Bootstrap, Catalog, Prefs, Progress, RetrieveSummary, SavedSearch, User } from './types'
+import type { Bootstrap, Catalog, Prefs, Progress, RetrieveSummary, SavedSearch, User, UpdateStatus } from './types'
 
 export interface Toast {
   id: number
@@ -19,6 +19,7 @@ export const app = $state({
   incognito: false,
   toasts: [] as Toast[],
   badges: { types: {} as Record<string, number>, favorites: 0, downloads_active: 0 },
+  updates: null as UpdateStatus | null,
   savedNew: 0,
   retrieve: {} as Record<string, RetrieveSummary | null>,
   retrieveAdmin: {} as Record<string, Progress | null>,
@@ -105,6 +106,7 @@ export async function loadBoot() {
 export async function afterLogin() {
   if (!app.catalog) app.catalog = await get<Catalog>('/catalog')
   void refreshBadges()
+  void refreshUpdates()
   void refreshRetrieve()
   void refreshSaved()
   connectEvents()
@@ -118,6 +120,24 @@ export function setSession(user: User, csrf: string) {
 }
 
 let badgesBusy = false
+
+let updatesTimer = 0
+
+/** Version, channel and (for administrators) whether an update waits. */
+export async function refreshUpdates() {
+  try {
+    app.updates = await get<UpdateStatus>('/updates')
+  } catch {
+    /* next time */
+  }
+  if (!updatesTimer) updatesTimer = window.setInterval(() => void refreshUpdates(), 30 * 60_000)
+}
+
+/** A short label for the running build: v1.2.0, or dev · 54c4424. */
+export function versionLabel(u: UpdateStatus | null): string {
+  if (!u) return app.boot?.version || ''
+  return u.channel === 'dev' ? 'dev · ' + (u.commit && u.commit !== 'none' ? u.commit.slice(0, 7) : u.version) : u.version
+}
 
 export async function refreshBadges() {
   if (badgesBusy) return // one request at a time; the next refresh catches up

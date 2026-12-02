@@ -71,6 +71,9 @@ type App struct {
 
 	Client          Client `json:"client"`
 	ProgressPolling bool   `json:"progress_polling"`
+	// UpdateCheck lets Spot++ ask GitHub every six hours for a newer build
+	// of its release channel.
+	UpdateCheck bool `json:"update_check"`
 
 	PublicURL      string   `json:"public_url"`
 	Language       string   `json:"language"` // default language for new users
@@ -103,6 +106,7 @@ func Defaults() App {
 			"2": "games", "3": "software",
 		}},
 		ProgressPolling: true,
+		UpdateCheck:     true,
 		Language:        "nl",
 		SessionDays:     30,
 		BackupDaily:     true,

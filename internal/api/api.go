@@ -28,6 +28,7 @@ import (
 	"github.com/rudyh0/spot-plus-plus/internal/secrets"
 	"github.com/rudyh0/spot-plus-plus/internal/settings"
 	"github.com/rudyh0/spot-plus-plus/internal/store"
+	"github.com/rudyh0/spot-plus-plus/internal/updates"
 	"github.com/rudyh0/spot-plus-plus/internal/usenet"
 )
 
@@ -42,6 +43,7 @@ type API struct {
 	Store     *store.Store
 	Retrieve  *retrieve.Manager
 	Downloads *downloads.Service
+	Updates   *updates.Checker
 	Images    *images.Service
 	Cache     *cache.Cache
 	Usenet    *usenet.Client
@@ -227,6 +229,8 @@ func (a *API) Routes() http.Handler {
 	admin("POST /api/v1/admin/backup", a.backupNow)
 	admin("POST /api/v1/admin/integrity", a.integrity)
 	admin("POST /api/v1/admin/cache/clear", a.clearCache)
+	user("GET /api/v1/updates", "", a.updateStatus)
+	admin("POST /api/v1/admin/updates/check", a.updateCheck)
 
 	mux.HandleFunc("/api/v1/", func(w http.ResponseWriter, r *http.Request) { a.fail(w, r, errNotFound) })
 	return mux

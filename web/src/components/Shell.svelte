@@ -4,7 +4,7 @@
   import Logo from './Logo.svelte'
   import RetCard from './RetCard.svelte'
   import { t, num } from '../lib/i18n.svelte'
-  import { app, can, lang, logout, setIncognito, setPrefs, toast, pref, typeLabel } from '../lib/state.svelte'
+  import { app, can, lang, logout, setIncognito, setPrefs, toast, pref, typeLabel, versionLabel } from '../lib/state.svelte'
   import { route, navigate } from '../lib/router.svelte'
   import { ui } from '../lib/ui.svelte'
   import { browse, emptyFilters, run, rememberQuery } from '../lib/browse.svelte'
@@ -77,6 +77,15 @@
   }
 </script>
 
+{#snippet verLine()}
+  {@const u = app.updates}
+  <a class="verline" href={app.user?.admin ? '/settings/about' : undefined} title={u?.available ? t('updates.available_to', { version: u.latest }) : t('updates.version_title')}>
+    {#if u?.available}<span class="dot upd" aria-hidden="true"></span>{/if}
+    <span class="lbl stack" style="gap:2px;min-width:0"><span class="mono">{versionLabel(u)}</span>{#if u}<span>{t('updates.channel.' + u.channel)}</span>{#if u.available}<b>{t('updates.available')}</b>{/if}{/if}</span>
+  </a>
+{/snippet}
+
+
 <svelte:document onclick={docClick} />
 
 {#snippet treeLinks(cat: number)}
@@ -123,6 +132,7 @@
       {#if can('api')}<a href="/arr" class={route.name === 'arr' ? 'on' : ''} title={t('nav.arr')}><Icon name="plug" /><span class="lbl">{t('nav.arr')}</span></a>{/if}
       <a href="/settings" class={route.name === 'settings' ? 'on' : ''} title={t('nav.settings')}><Icon name="settings" /><span class="lbl">{t('nav.settings')}</span></a>
       <a href="/help" class={route.name === 'help' ? 'on' : ''} title={t('nav.help')}><Icon name="help" /><span class="lbl">{t('nav.help')}</span></a>
+      {@render verLine()}
     </div>
   </nav>
   <div class="main">
@@ -186,6 +196,7 @@
         <a href="/settings" class={route.name === 'settings' ? 'on' : ''}><Icon name="settings" /><span>{t('nav.settings')}</span></a>
         <a href="/help" class={route.name === 'help' ? 'on' : ''}><Icon name="help" /><span>{t('nav.help')}</span></a>
       </div>
+      {@render verLine()}
     </div>
   {/if}
 </div>

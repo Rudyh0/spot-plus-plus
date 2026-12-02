@@ -2,7 +2,8 @@
   import Icon from '../components/Icon.svelte'
   import { del, get, post, put } from '../lib/api'
   import { errText, has, i18n, num, t } from '../lib/i18n.svelte'
-  import { app, can, loadBoot, pref, refreshRetrieve, setPrefs, toast } from '../lib/state.svelte'
+  import { app, can, loadBoot, pref, refreshRetrieve, refreshUpdates, setPrefs, toast, versionLabel } from '../lib/state.svelte'
+  import type { UpdateStatus } from '../lib/types'
   import { clock, dateOnly, duration, fullDate, size, whenText } from '../lib/format'
   import { navigate } from '../lib/router.svelte'
   import { ui } from '../lib/ui.svelte'
@@ -93,6 +94,28 @@
     } finally {
       testing = false
     }
+  }
+
+  // Updates.
+  let updChecking = $state(false)
+  async function checkNow() {
+    updChecking = true
+    try {
+      app.updates = await post<UpdateStatus>('/admin/updates/check', {})
+    } catch (e) {
+      toast(errText(e), { kind: 'bad' })
+    } finally {
+      updChecking = false
+    }
+  }
+  function updText(): string {
+    const u = app.updates
+    if (!u) return ''
+    if (!u.enabled && !u.checked_at) return t('updates.off')
+    if (!u.checked_at) return t('updates.never')
+    const when = whenText(u.checked_at)
+    if (u.error) return t('updates.failed', { when })
+    return u.available ? t('updates.newer', { version: u.latest, when }) : t('updates.current', { when })
   }
 
   // Client.
@@ -324,7 +347,10 @@
       </div></section>
     {:else if cur === 'about'}
       <section class="card"><div class="chead"><h2 class="h3">{t('settings.about.title')}</h2></div><div class="sect">
-        <div class="setrow">{@render row(t('settings.about.version'), '')}<div class="ctl"><span class="mono">{app.boot?.version} · ghcr.io/rudyh0/spot-plus-plus</span></div></div>
+        <div class="setrow">{@render row(t('settings.about.version'), app.updates ? t('updates.channel_d.' + app.updates.channel) : '')}<div class="ctl stack" style="align-items:flex-end;gap:2px"><span class="mono">{versionLabel(app.updates)}</span>{#if app.updates}<span class="hint">{t('updates.channel.' + app.updates.channel)}</span>{/if}</div></div>
+        <div class="setrow">{@render row(t('updates.title'), updText())}<div class="ctl row-flex" style="gap:8px">{#if app.updates?.available && app.updates.url}<a class="btn btn-sm" href={app.updates.url} target="_blank" rel="noopener noreferrer"><Icon name="ext" size={14} />{t(app.updates.channel === 'dev' ? 'updates.changes' : 'updates.notes')}</a>{/if}<button class="btn btn-sm" onclick={checkNow} disabled={updChecking}>{updChecking ? t('updates.checking') : t('updates.check_now')}</button></div></div>
+        <div class="setrow">{@render row(t('updates.auto'), t('updates.auto_d'))}<div class="ctl"><label class="switch"><input type="checkbox" checked={S.update_check} onchange={(e) => patch({ update_check: (e.target as HTMLInputElement).checked }).then(() => refreshUpdates())} /><span class="tr"></span></label></div></div>
+        {#if app.updates?.available}<div class="callout" style="margin:0 20px 16px"><Icon name="info" size={18} /><span>{@html t('updates.how')}</span></div>{/if}
         <div class="setrow">{@render row(t('settings.about.schema'), '')}<div class="ctl"><span class="mono">{sys?.schema_version ?? ''}</span></div></div>
         <div class="setrow">{@render row(t('settings.about.license'), t('settings.about.license_d'))}<div class="ctl"><a class="link" href="https://github.com/Rudyh0/spot-plus-plus" target="_blank" rel="noopener noreferrer">GitHub</a></div></div>
       </div></section>
