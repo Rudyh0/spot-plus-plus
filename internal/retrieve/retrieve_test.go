@@ -171,7 +171,7 @@ func TestInitialUpdateBackfill(t *testing.T) {
 	if n := count(t, f.st, `SELECT count(*) FROM spots`); n != 20 {
 		t.Fatalf("spots after initial: %d", n)
 	}
-	if n := count(t, f.st, `SELECT count(*) FROM spots WHERE full_state = 1 AND description LIKE '%<b>NL</b>%' AND nzb <> ''`); n != 20 {
+	if n := count(t, f.st, `SELECT count(*) FROM spots s JOIN spot_texts t ON t.id = s.id WHERE s.full_state = 1 AND t.description LIKE '%<b>NL</b>%' AND t.nzb <> ''`); n != 20 {
 		t.Fatalf("full spots: %d", n)
 	}
 	if n := count(t, f.st, `SELECT count(*) FROM comments WHERE full_state = 1 AND body = 'Top, dank je!' AND rating = 9 AND poster = 'Kees'`); n != 1 {

@@ -87,7 +87,7 @@ type Detail struct {
 }
 
 const spotCols = `s.id, s.message_id, s.title, s.tag, s.poster, s.spotter_id, s.category, s.subcat_z, s.subcats, s.size, s.stamp, s.verified, s.adult, s.full_state,
-  s.image <> '', s.comment_count, s.rating_sum, s.rating_count, s.report_count, s.newznab_cat, s.release_name, s.imdb, s.tvdb, s.tvmaze, s.season, s.episode, s.year, s.resolution, s.article_nr`
+  s.has_image, s.comment_count, s.rating_sum, s.rating_count, s.report_count, s.newznab_cat, s.release_name, s.imdb, s.tvdb, s.tvmaze, s.season, s.episode, s.year, s.resolution, s.article_nr`
 
 func scanSpot(sc interface{ Scan(...any) error }, extra ...any) (*Spot, error) {
 	s := &Spot{}

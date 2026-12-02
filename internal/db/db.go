@@ -33,6 +33,9 @@ import (
 // WAL file shrink again after a checkpoint.
 const writerDriver = "sqlite3_spotpp_writer"
 
+// commonDSN holds the connection options of every connection.
+const commonDSN = "_foreign_keys=on&_busy_timeout=15000&_synchronous=NORMAL"
+
 const writerPragmas = `PRAGMA wal_autocheckpoint=0; PRAGMA journal_size_limit=67108864;`
 
 func init() {
@@ -66,26 +69,15 @@ func Open(path, backupDir string, log *slog.Logger) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, err
 	}
-	common := "_foreign_keys=on&_busy_timeout=15000&_synchronous=NORMAL"
-	w, err := sql.Open(writerDriver, "file:"+path+"?_journal_mode=WAL&_txlock=immediate&"+common)
+	common := commonDSN
+	w, err := openWriter(path)
 	if err != nil {
-		return nil, err
-	}
-	w.SetMaxOpenConns(1)
-	w.SetMaxIdleConns(1)
-	w.SetConnMaxLifetime(0)
-	if err := w.Ping(); err != nil {
-		w.Close()
-		return nil, fmt.Errorf("open database %s: %w", path, err)
-	}
-	if _, err := w.Exec(`PRAGMA journal_mode=WAL; PRAGMA cache_size=-32000; PRAGMA temp_store=MEMORY; PRAGMA mmap_size=268435456;`); err != nil {
-		w.Close()
 		return nil, err
 	}
 
 	d := &DB{W: w, Path: path}
 	if err := d.migrate(backupDir, log); err != nil {
-		w.Close()
+		d.W.Close()
 		return nil, err
 	}
 
@@ -264,11 +256,18 @@ func (d *DB) migrate(backupDir string, log *slog.Logger) error {
 			return fmt.Errorf("backup before migration: %w", err)
 		}
 	}
+	// Foreign keys are off while migrating, so a table can be rebuilt
+	// (SQLite's twelve-step procedure) without cascading deletes; they are
+	// checked afterwards. The pragma has no effect inside a transaction.
+	if _, err := d.W.Exec(`PRAGMA foreign_keys = OFF`); err != nil {
+		return err
+	}
 	for _, m := range all {
 		if m.version <= current {
 			continue
 		}
 		log.Info("migrating database", "version", m.version, "file", m.name)
+		start := time.Now()
 		tx, err := d.W.Begin()
 		if err != nil {
 			return err
@@ -284,8 +283,59 @@ func (d *DB) migrate(backupDir string, log *slog.Logger) error {
 		if err := tx.Commit(); err != nil {
 			return err
 		}
+		log.Info("migration done", "version", m.version, "seconds", int(time.Since(start).Seconds()))
+		if strings.HasPrefix(m.sql, "-- spotpp:reopen") {
+			// The migration changed a table declaration directly; a new
+			// connection reads the schema afresh.
+			if err := d.reopenWriter(); err != nil {
+				return err
+			}
+			if _, err := d.W.Exec(`PRAGMA foreign_keys = OFF`); err != nil {
+				return err
+			}
+		}
 	}
+	rows, err := d.W.Query(`PRAGMA foreign_key_check`)
+	if err != nil {
+		return err
+	}
+	bad := rows.Next()
+	rows.Close()
+	if bad {
+		return errors.New("migration left rows that break a foreign key")
+	}
+	_, err = d.W.Exec(`PRAGMA foreign_keys = ON`)
+	return err
+}
+
+// reopenWriter replaces the writer connection.
+func (d *DB) reopenWriter() error {
+	w, err := openWriter(d.Path)
+	if err != nil {
+		return err
+	}
+	_ = d.W.Close()
+	d.W = w
 	return nil
+}
+
+func openWriter(path string) (*sql.DB, error) {
+	w, err := sql.Open(writerDriver, "file:"+path+"?_journal_mode=WAL&_txlock=immediate&"+commonDSN)
+	if err != nil {
+		return nil, err
+	}
+	w.SetMaxOpenConns(1)
+	w.SetMaxIdleConns(1)
+	w.SetConnMaxLifetime(0)
+	if err := w.Ping(); err != nil {
+		w.Close()
+		return nil, fmt.Errorf("open database %s: %w", path, err)
+	}
+	if _, err := w.Exec(`PRAGMA journal_mode=WAL; PRAGMA cache_size=-32000; PRAGMA temp_store=MEMORY; PRAGMA mmap_size=268435456;`); err != nil {
+		w.Close()
+		return nil, err
+	}
+	return w, nil
 }
 
 // Backup writes a consistent copy of the database to dst.

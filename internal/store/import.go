@@ -180,10 +180,17 @@ func (s *Store) SetFull(ctx context.Context, tx *sql.Tx, id int64, f *spotnet.Fu
 		title = f.Title
 	}
 	r := spotnet.Recognize(cat, z, spotnet.ParseSubcatString(subcats), title, tag, filename, spotnet.PlainText(f.Description), f.Website)
-	_, err := tx.ExecContext(ctx, `UPDATE spots SET full_state = 1, title = ?, description = ?, website = ?, image = ?, nzb = ?, filename = ?,
+	// The spot row first, then its texts: the triggers keep the word index
+	// in step in that order.
+	if _, err := tx.ExecContext(ctx, `UPDATE spots SET full_state = 1, title = ?, has_image = ?, filename = ?,
 		release_name = ?, imdb = ?, tvdb = ?, tvmaze = ?, season = ?, episode = ?, year = ?, resolution = ?,
 		spotter_id = CASE WHEN spotter_id = '' THEN ? ELSE spotter_id END WHERE id = ?`,
-		title, desc, f.Website, img, nzb, filename, r.Release, r.IMDb, r.TVDB, r.TVMaze, r.Season, r.Episode, r.Year, r.Resolution, f.SpotterID, id)
+		title, boolInt(img != ""), filename, r.Release, r.IMDb, r.TVDB, r.TVMaze, r.Season, r.Episode, r.Year, r.Resolution, f.SpotterID, id); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO spot_texts(id, description, website, image, nzb) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET description = excluded.description, website = excluded.website, image = excluded.image, nzb = excluded.nzb`,
+		id, desc, f.Website, img, nzb)
 	return err
 }
 

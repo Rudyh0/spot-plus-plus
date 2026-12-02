@@ -608,7 +608,7 @@ func (s *Store) addSnippets(ctx context.Context, spots []*Spot, q search.Query, 
 		}
 		if other[search.FieldDescription] {
 			var desc string
-			_ = s.DB.R.QueryRowContext(ctx, `SELECT description FROM spots WHERE id = ?`, sp.ID).Scan(&desc)
+			_ = s.DB.R.QueryRowContext(ctx, `SELECT description FROM spot_texts WHERE id = ?`, sp.ID).Scan(&desc)
 			if try(search.FieldDescription, HTMLText(desc)) {
 				continue
 			}
@@ -765,7 +765,7 @@ var ErrNotFound = errors.New("not found")
 func (s *Store) Get(ctx context.Context, id int64, userID, newSince int64) (*Detail, error) {
 	var desc, website, filename, img, nzb string
 	var added int64
-	sp, err := scanSpot(s.DB.R.QueryRowContext(ctx, `SELECT `+spotCols+`, s.description, s.website, s.filename, s.image, s.nzb, s.added_at FROM spots s WHERE s.id = ?`, id),
+	sp, err := scanSpot(s.DB.R.QueryRowContext(ctx, `SELECT `+spotCols+`, coalesce(t.description, ''), coalesce(t.website, ''), s.filename, coalesce(t.image, ''), coalesce(t.nzb, ''), s.added_at FROM spots s LEFT JOIN spot_texts t ON t.id = s.id WHERE s.id = ?`, id),
 		&desc, &website, &filename, &img, &nzb, &added)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
