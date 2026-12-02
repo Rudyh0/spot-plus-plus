@@ -10,8 +10,7 @@ COPY web/ ./
 RUN mkdir -p /src/internal/web/dist && npm run build
 
 # --- Server ------------------------------------------------------------------
-# Built for each target architecture. cgo stays available for the SQLite
-# driver that arrives in the development phase.
+# Built for each target architecture, with cgo for the SQLite driver (FTS5).
 FROM golang:1.24-alpine AS server
 RUN apk add --no-cache build-base
 WORKDIR /src
