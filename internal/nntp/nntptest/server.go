@@ -41,6 +41,9 @@ type Server struct {
 	// (0 = never); used to test resuming.
 	FailAfter atomic.Int64
 	commands  atomic.Int64
+	// Broken makes HEAD, BODY and ARTICLE of this message ID (without angle
+	// brackets) answer "503"; used to test a failing phase.
+	Broken atomic.Pointer[string]
 
 	mu      sync.RWMutex
 	groups  map[string][]*Article
@@ -217,6 +220,10 @@ func (s *Server) serve(nc net.Conn) {
 			a := s.find(arg, cur)
 			if a == nil {
 				say("430 No such article")
+				continue
+			}
+			if b := s.Broken.Load(); b != nil && *b == a.MessageID {
+				say("503 Program fault")
 				continue
 			}
 			code := map[string]int{"HEAD": 221, "BODY": 222, "ARTICLE": 220}[cmd]

@@ -138,3 +138,35 @@ func TestTooManyConnections(t *testing.T) {
 		t.Fatalf("expected ErrTooMany, got %v", err)
 	}
 }
+
+// A line may contain a bare LF (spam comments do). Only CRLF ends a line, so
+// "\n.\n" inside a line must not end the article and desync the connection.
+func TestBareLFInsideLine(t *testing.T) {
+	s := nntptest.New()
+	hdr := func(id string) []string {
+		return []string{"Subject: x", "From: a <b@c>", "Date: Mon, 30 Sep 2024 19:04:19 +0000", "Message-ID: <" + id + ">"}
+	}
+	s.Add("free.usenet", "a@x", hdr("a@x"), []string{"first"})
+	s.Add("free.usenet", "b@x", hdr("b@x"), []string{"spam\n.\n", "\n.\nmore", "end"})
+	s.Add("free.usenet", "c@x", hdr("c@x"), []string{"third"})
+	cfg := start(t, s)
+	c, err := nntp.Dial(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	var got []nntp.Result
+	if err := c.Pipeline("ARTICLE", []string{"a@x", "b@x", "c@x"}, 8, func(r nntp.Result) { got = append(got, r) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[2].Err != nil || len(got[2].Body) != 1 || got[2].Body[0] != "third" {
+		t.Fatalf("results %+v", got)
+	}
+	if b := got[1].Body; len(b) != 3 || b[0] != "spam\n.\n" || b[2] != "end" {
+		t.Fatalf("body %q", b)
+	}
+	// The connection is still in step.
+	if _, _, _, err := c.Group("free.usenet"); err != nil {
+		t.Fatal(err)
+	}
+}

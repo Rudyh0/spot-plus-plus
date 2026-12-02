@@ -184,26 +184,35 @@ func (c *Conn) send(format string, args ...any) error {
 	return c.w.Flush()
 }
 
+// readLine returns the next line without its CRLF. Only CRLF ends a line
+// (RFC 3977 §3.1): a bare LF is part of the line. Articles with a bare
+// "\n.\n" inside a line exist on Spotnet, and treating that as the end of the
+// article would put the connection out of step.
 func (c *Conn) readLine() ([]byte, error) {
-	line, err := c.r.ReadSlice('\n')
-	if err == bufio.ErrBufferFull {
-		// Very long line: collect it.
-		buf := append([]byte(nil), line...)
-		for err == bufio.ErrBufferFull {
-			line, err = c.r.ReadSlice('\n')
-			buf = append(buf, line...)
+	var buf []byte
+	for {
+		line, err := c.r.ReadSlice('\n')
+		if err != nil && err != bufio.ErrBufferFull {
+			if err == io.EOF {
+				return nil, ErrServerClose
+			}
+			return nil, err
 		}
-		line = buf
-	}
-	if err != nil {
-		if err == io.EOF {
-			return nil, ErrServerClose
+		if buf == nil && err == nil && len(line) >= 2 && line[len(line)-2] == '\r' {
+			return line[:len(line)-2], nil // common case: no copy
 		}
-		return nil, err
+		buf = append(buf, line...)
+		if err == nil && len(buf) >= 2 && buf[len(buf)-2] == '\r' {
+			return buf[:len(buf)-2], nil
+		}
+		if len(buf) > maxLine {
+			return nil, fmt.Errorf("line longer than %d bytes", maxLine)
+		}
 	}
-	line = bytes.TrimRight(line, "\r\n")
-	return line, nil
 }
+
+// maxLine caps a single line so a broken server cannot exhaust memory.
+const maxLine = 16 << 20
 
 func (c *Conn) readStatus() (int, string, error) {
 	line, err := c.readLine()

@@ -331,3 +331,58 @@ func TestRunOrdered(t *testing.T) {
 		}
 	}
 }
+
+// A first retrieve that fails in a later phase continues with its counters
+// and finished phases, and a spam comment with a bare "\n.\n" in a line does
+// not break the connection.
+func TestResumeFailedInitialKeepsProgress(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	now := time.Now()
+	for i := 0; i < 12; i++ {
+		addSpot(t, f, "Spot "+strconv.Itoa(i), "z0", now.Add(-time.Duration(30-i)*24*time.Hour))
+	}
+	target := f.spots[len(f.spots)-1]
+	user, _ := spotnet.NewSigner()
+	var last string
+	for i, body := range []string{"spam\n.\n", "Gewone reactie"} {
+		c, err := spotnet.BuildComment(user, nil, spotnet.CommentPost{SpotMsgID: target.MessageID, SpotTitle: "x", Nickname: "Kees", Body: body, Stamp: now.Add(-time.Duration(2-i) * time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A raw line with a bare LF, as some spam clients post it.
+		f.srv.Add("free.usenet", c.MessageID, c.Header, append(c.Body, "x\n.\n"))
+		last = c.MessageID
+	}
+	// The server fails on one comment, so the job stops in the comments phase.
+	f.srv.Broken.Store(&last)
+	if err := f.m.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer f.m.Shutdown(ctx)
+	if _, err := f.m.Enqueue(KindInitial, "setup", 0); err != nil {
+		t.Fatal(err)
+	}
+	p := f.wait(t, KindInitial)
+	if p.Status != StatusFailed || p.Spots != 12 {
+		t.Fatalf("expected a failure in the comments phase: %s %d %s", p.Status, p.Spots, p.Error)
+	}
+
+	f.srv.Broken.Store(nil)
+	if _, err := f.m.Enqueue(KindInitial, "manual", 0); err != nil {
+		t.Fatal(err)
+	}
+	p = f.wait(t, KindInitial)
+	if p.Status != StatusCompleted {
+		t.Fatalf("resume: %s %s %s", p.Status, p.ErrorCode, p.Error)
+	}
+	if p.Spots != 12 || p.Phases[0].State != StateDone {
+		t.Fatalf("counters not carried over: spots %d, phases %+v", p.Spots, p.Phases)
+	}
+	if n := count(t, f.st, `SELECT count(*) FROM comments WHERE full_state = 1`); n != 2 {
+		t.Fatalf("comments with text: %d", n)
+	}
+	if n := count(t, f.st, `SELECT count(*) FROM comments WHERE body LIKE 'Gewone reactie%'`); n != 1 {
+		t.Fatal("ordinary comment missing")
+	}
+}

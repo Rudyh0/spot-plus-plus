@@ -142,7 +142,11 @@ func (a *API) retrieveInitial(w http.ResponseWriter, r *http.Request) error {
 		}
 		_, _ = a.Settings.Update(r.Context(), func(s *setApp) error { s.RetrieveFrom = 0; return nil })
 	}
-	id, err := a.Retrieve.Enqueue(retrieve.KindInitial, "setup", userFrom(r).ID)
+	enqueue := a.Retrieve.Enqueue
+	if req.Restart {
+		enqueue = a.Retrieve.EnqueueFresh
+	}
+	id, err := enqueue(retrieve.KindInitial, "setup", userFrom(r).ID)
 	if err != nil {
 		return retrieveErr(err)
 	}

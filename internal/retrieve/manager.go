@@ -118,8 +118,42 @@ func (m *Manager) Shutdown(ctx context.Context) {
 	}
 }
 
-// Enqueue starts a job of a kind and returns its ID.
+// Enqueue starts a job of a kind and returns its ID. A first retrieve that
+// failed or was stopped continues with its counters and finished phases.
 func (m *Manager) Enqueue(kind, trigger string, userID int64) (int64, error) {
+	return m.enqueue(kind, trigger, userID, kind == KindInitial)
+}
+
+// EnqueueFresh starts a job without taking over an earlier one's progress
+// (used after the checkpoints were reset).
+func (m *Manager) EnqueueFresh(kind, trigger string, userID int64) (int64, error) {
+	return m.enqueue(kind, trigger, userID, false)
+}
+
+// unfinished returns the progress of the latest job of a kind when that job
+// failed or was stopped.
+func (m *Manager) unfinished(kind string) *Progress {
+	var status, raw string
+	err := m.Store.DB.R.QueryRowContext(m.ctx, `SELECT status, progress FROM jobs WHERE kind = ? ORDER BY id DESC LIMIT 1`, kind).Scan(&status, &raw)
+	if err != nil || (status != StatusFailed && status != StatusCancelled) {
+		return nil
+	}
+	var p Progress
+	if json.Unmarshal([]byte(raw), &p) != nil {
+		return nil
+	}
+	if kind == KindInitial {
+		// Before setup completes every spot comes from the first retrieve, so
+		// the index is the reliable count (older versions reset it on resume).
+		var n int64
+		if m.Store.DB.R.QueryRowContext(m.ctx, `SELECT count(*) FROM spots`).Scan(&n) == nil && n > p.Spots {
+			p.Spots = n
+		}
+	}
+	return &p
+}
+
+func (m *Manager) enqueue(kind, trigger string, userID int64, carry bool) (int64, error) {
 	if kind != KindInitial && kind != KindUpdate && kind != KindBackfill && kind != KindCleanup {
 		return 0, errors.New("unknown job kind")
 	}
@@ -139,6 +173,10 @@ func (m *Manager) Enqueue(kind, trigger string, userID int64) (int64, error) {
 		}
 	}
 	m.mu.Unlock()
+	var resume *Progress
+	if carry {
+		resume = m.unfinished(kind) // before the new row exists
+	}
 	var uid any
 	if userID > 0 {
 		uid = userID
@@ -151,7 +189,7 @@ func (m *Manager) Enqueue(kind, trigger string, userID int64) (int64, error) {
 		return 0, err
 	}
 	id, _ := res.LastInsertId()
-	m.launch(id, kind, trigger, nil)
+	m.launch(id, kind, trigger, resume)
 	return id, nil
 }
 
