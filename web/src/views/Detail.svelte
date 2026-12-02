@@ -9,7 +9,7 @@
   import { chips, genres, typeOf } from '../lib/spot'
   import { browse, run } from '../lib/browse.svelte'
   import { navigate } from '../lib/router.svelte'
-  import { clientName, saveNZB, sendDownload, startDownload, toggleFavorite, ui } from '../lib/ui.svelte'
+  import { arrTarget, clientName, saveNZB, sendDownload, startDownload, toggleFavorite, ui } from '../lib/ui.svelte'
   import type { Spot, SpotDetail } from '../lib/types'
 
   let { id }: { id: number } = $props()
@@ -21,8 +21,9 @@
   let revealed = $state(false)
 
   $effect(() => {
-    get<{ spot: SpotDetail; more_by_poster: Spot[]; groups: typeof groups }>(`/spots/${id}`)
+    get<{ spot: SpotDetail; more_by_poster: Spot[]; groups: typeof groups; arr?: string }>(`/spots/${id}`)
       .then((r) => {
+        ui.arrApp[r.spot.id] = r.arr || ''
         spot = r.spot
         more = r.more_by_poster || []
         groups = r.groups
@@ -173,6 +174,10 @@
                 </div>
               {/if}
             </div>
+          {/if}
+          {#if can('download') && arrTarget(spot)}
+            {@const target = arrTarget(spot)}
+            <label class="check" title={t('arrlink.toggle_d', { app: target === 'sonarr' ? 'Sonarr' : 'Radarr' })}><input type="checkbox" checked={ui.arrOn[spot.id] ?? true} onchange={(e) => (ui.arrOn[spot!.id] = e.currentTarget.checked)} /> {t('arrlink.toggle', { app: target === 'sonarr' ? 'Sonarr' : 'Radarr' })}</label>
           {/if}
           <button class="btn" onclick={() => toggleFavorite(spot!)} aria-pressed={spot.favorite}><Icon name={spot.favorite ? 'starf' : 'star'} size={17} />{spot.favorite ? t('spot.is_favorite') : t('spot.make_favorite')}</button>
           {#if can('comment')}<button class="btn btn-ghost" onclick={() => (ui.dialog = { kind: 'report', spot: spot! })}><Icon name="flag" size={16} />{t('report.button')}</button>{/if}

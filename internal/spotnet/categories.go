@@ -372,6 +372,24 @@ func parseSubcatList(v string) Subcats {
 // IsAdult reports whether a spot belongs to the erotica type.
 func IsAdult(hcat int, z string) bool { return hcat == CatImage && z == "z3" }
 
+// AnyErotic is the strict test for features that must never touch erotica
+// (adding to Radarr or Sonarr): the erotica type or any erotic genre code,
+// whatever type the spot claims.
+func AnyErotic(hcat int, z string, subcats []string) bool {
+	if IsAdult(hcat, z) {
+		return true
+	}
+	if hcat != CatImage {
+		return false
+	}
+	for _, c := range subcats {
+		if eroticGenres[c] {
+			return true
+		}
+	}
+	return false
+}
+
 // TypeKey returns a stable key for the browse tree, e.g. "0z1" for series.
 func TypeKey(hcat int, z string) string {
 	if z == "" || hcat == CatGames || hcat == CatApps {

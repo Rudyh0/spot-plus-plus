@@ -44,6 +44,8 @@ export interface Bootstrap {
   csrf?: string
   client?: 'none' | 'sabnzbd' | 'nzbget'
   client_categories?: string[]
+  /** Whether film and series downloads can also go to Radarr/Sonarr. */
+  arr?: { radarr: boolean; sonarr: boolean }
   client_web_url?: string
 }
 

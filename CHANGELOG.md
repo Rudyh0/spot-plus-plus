@@ -30,6 +30,8 @@ All notable changes to Spot++ are documented here. The format follows
 
 ### Added
 
+- Radarr and Sonarr link (Settings › Radarr & Sonarr). When you send a film or series to the download client, Spot++ first adds it to Radarr or Sonarr (by its IMDb or TVDB link, with the chosen quality profile and root folder, without starting a search) and sends the download in the category that app watches, so it imports it. Sonarr monitors future episodes by default and always the episode you downloaded. On by default and switchable per download on the spot page and in the download dialog; off in incognito. Erotica is never sent: not the erotica type and no spot with an erotic genre, whatever type it claims. Without an IMDb or TVDB link nothing is added and you get a notice; the download then goes in the usual category. The test reads the quality profiles, root folders and category from the app; API keys are stored encrypted.
+
 - The Spot++ logo (spotlight with `++`) in the app, as favicon and as home-screen icon; it replaces the placeholder logo.
 - Repository structure, Go server skeleton with `/healthz` and `/api/version`, Svelte web app placeholder.
 - Multi-stage Dockerfile for `linux/amd64` and `linux/arm64` with health check, non-root user (PUID/PGID) and a Docker secret for the master key.

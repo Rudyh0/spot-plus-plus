@@ -231,6 +231,7 @@ func (a *API) Routes() http.Handler {
 	admin("POST /api/v1/admin/cache/clear", a.clearCache)
 	user("GET /api/v1/updates", "", a.updateStatus)
 	admin("POST /api/v1/admin/updates/check", a.updateCheck)
+	admin("POST /api/v1/admin/test/arr", a.testArr)
 
 	mux.HandleFunc("/api/v1/", func(w http.ResponseWriter, r *http.Request) { a.fail(w, r, errNotFound) })
 	return mux

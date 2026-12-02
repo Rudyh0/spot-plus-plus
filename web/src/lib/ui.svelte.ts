@@ -22,7 +22,20 @@ export const ui = $state({
   zoom: null as null | { id: number; left: number; top: number; right: number; bottom: number },
   /** Image of a spot shown large in the middle of the screen. */
   lightbox: null as null | { id: number; title: string },
+  /** Per spot: the app (radarr/sonarr) a download can also go to, as the
+   * server reported it, and the choice made for this download. */
+  arrApp: {} as Record<number, string>,
+  arrOn: {} as Record<number, boolean>,
 })
+
+/** The app a download of this spot will also go to, or ''. */
+export function arrTarget(spot: Spot): string {
+  const a = ui.arrApp[spot.id] || ''
+  if (!a || app.incognito || !app.boot?.arr?.[a as 'radarr' | 'sonarr']) return ''
+  return a
+}
+
+type ArrResult = { app: string; state: 'added' | 'exists' | 'no_id' | 'failed'; title?: string; error?: string }
 
 export function closeDialog() {
   ui.dialog = null
@@ -61,9 +74,16 @@ export async function sendDownload(spot: Spot, name: string, category: string) {
   const pending = t('download.sending', { client: clientName() })
   toast(pending)
   try {
-    const r = await post<{ incognito: boolean }>(`/spots/${spot.id}/download`, { name, category, incognito: app.incognito })
+    const body: Record<string, unknown> = { name, category, incognito: app.incognito }
+    if (spot.id in ui.arrOn) body.arr = ui.arrOn[spot.id] && !app.incognito
+    const r = await post<{ incognito: boolean; arr: ArrResult | null }>(`/spots/${spot.id}/download`, body)
     spot.seen = !r.incognito || spot.seen
     toast(name ? t('download.sent_as', { client: clientName(), name }) : t(r.incognito ? 'download.sent_incognito' : 'download.sent', { client: clientName() }), r.incognito ? {} : { action: { label: t('common.view'), run: () => navigate('/downloads') } })
+    if (r.arr) {
+      const appName = r.arr.app === 'sonarr' ? 'Sonarr' : 'Radarr'
+      const ok = r.arr.state === 'added' || r.arr.state === 'exists'
+      toast(t('arrlink.result.' + r.arr.state, { app: appName, title: r.arr.title || spot.title }), ok ? {} : { kind: 'bad', sticky: r.arr.state === 'failed' })
+    }
     void refreshBadges()
   } catch (e) {
     toast(errText(e), { kind: 'bad' })

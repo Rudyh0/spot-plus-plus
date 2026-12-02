@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rudyh0/spot-plus-plus/internal/arr"
 	"github.com/rudyh0/spot-plus-plus/internal/auth"
 	"github.com/rudyh0/spot-plus-plus/internal/downloads"
 	"github.com/rudyh0/spot-plus-plus/internal/nntp"
@@ -18,7 +19,7 @@ import (
 	"github.com/rudyh0/spot-plus-plus/internal/usenet"
 )
 
-var secretNames = []string{settings.SecretNNTPPassword, settings.SecretPostPassword, settings.SecretClientAPIKey, settings.SecretClientPassword}
+var secretNames = []string{settings.SecretNNTPPassword, settings.SecretPostPassword, settings.SecretClientAPIKey, settings.SecretClientPassword, settings.SecretRadarrKey, settings.SecretSonarrKey}
 
 func (a *API) getSettings(w http.ResponseWriter, r *http.Request) error {
 	has := map[string]bool{}
@@ -55,6 +56,8 @@ type settingsPatch struct {
 	ClientCats     map[string]string `json:"client_categories"`
 	Polling        *bool             `json:"progress_polling"`
 	UpdateCheck    *bool             `json:"update_check"`
+	Radarr         *settings.ArrApp  `json:"radarr"`
+	Sonarr         *settings.ArrApp  `json:"sonarr"`
 	PublicURL      *string           `json:"public_url"`
 	Language       *string           `json:"language"`
 	SessionDays    *int              `json:"session_days"`
@@ -223,6 +226,18 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 		}
 		if p.UpdateCheck != nil {
 			s.UpdateCheck = *p.UpdateCheck
+		}
+		if p.Radarr != nil {
+			if err := validArr(p.Radarr, "radarr", "movie", "none"); err != nil {
+				return err
+			}
+			s.Radarr = *p.Radarr
+		}
+		if p.Sonarr != nil {
+			if err := validArr(p.Sonarr, "sonarr", "future", "all", "none"); err != nil {
+				return err
+			}
+			s.Sonarr = *p.Sonarr
 		}
 		if p.PublicURL != nil {
 			v := strings.TrimRight(strings.TrimSpace(*p.PublicURL), "/")
@@ -686,3 +701,67 @@ func (a *API) deleteSession(w http.ResponseWriter, r *http.Request) error {
 var _ = usenet.ErrNoServer
 
 func errorsIs(err, target error) bool { return errors.Is(err, target) }
+
+// validArr checks a Radarr or Sonarr link before it is stored.
+func validArr(a *settings.ArrApp, name string, monitors ...string) error {
+	a.URL = strings.TrimRight(strings.TrimSpace(a.URL), "/")
+	a.RootFolder = strings.TrimSpace(a.RootFolder)
+	a.Category = strings.TrimSpace(a.Category)
+	if a.URL != "" {
+		u, err := url.Parse(a.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return badSetting(name + ".url")
+		}
+	}
+	ok := false
+	for _, m := range monitors {
+		ok = ok || a.Monitor == m
+	}
+	if !ok || len(a.RootFolder) > 500 || len(a.Category) > 100 || a.QualityProfile < 0 {
+		return badSetting(name)
+	}
+	if a.Enabled && (a.URL == "" || a.QualityProfile == 0 || a.RootFolder == "") {
+		return &Error{Status: http.StatusBadRequest, Code: "arr_incomplete", Params: map[string]any{"app": strings.ToUpper(name[:1]) + name[1:]}}
+	}
+	return nil
+}
+
+// testArr checks the address and API key of Radarr or Sonarr and returns
+// the quality profiles, root folders and the category it watches.
+func (a *API) testArr(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		App    string  `json:"app"`
+		URL    string  `json:"url"`
+		APIKey *string `json:"api_key"` // nil = use the stored one
+	}
+	if err := decode(r, &req); err != nil {
+		return err
+	}
+	name := settings.SecretRadarrKey
+	switch req.App {
+	case arr.Radarr:
+	case arr.Sonarr:
+		name = settings.SecretSonarrKey
+	default:
+		return errBadRequest
+	}
+	key := ""
+	if req.APIKey != nil {
+		key = strings.TrimSpace(*req.APIKey)
+	} else {
+		key, _ = a.Settings.Secret(r.Context(), name)
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	info, err := arr.New(req.App, arr.Config{URL: req.URL, APIKey: key}).Test(ctx, a.Settings.Get().Client.Type)
+	if err != nil {
+		code := "arr_down"
+		if errorsIs(err, arr.ErrAuth) {
+			code = "arr_auth"
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error_code": code, "error": err.Error()})
+		return nil
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": info.Version, "profiles": info.Profiles, "root_folders": info.RootFolders, "category": info.Category})
+	return nil
+}

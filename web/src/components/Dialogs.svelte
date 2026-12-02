@@ -4,7 +4,7 @@
   import { post, put } from '../lib/api'
   import { errText, t } from '../lib/i18n.svelte'
   import { app, toast } from '../lib/state.svelte'
-  import { ui, closeDialog, sendDownload, clientName } from '../lib/ui.svelte'
+  import { ui, closeDialog, sendDownload, clientName, arrTarget } from '../lib/ui.svelte'
 
   const d = $derived(ui.dialog)
 
@@ -91,6 +91,10 @@
         {#if app.boot?.client_categories?.length}
           <div class="field"><label for="rncat">{t('download.category')}</label>
             <select class="input" id="rncat" bind:value={dlCat}><option value="">{t('download.category_auto')}</option>{#each app.boot.client_categories as c (c)}<option value={c}>{c}</option>{/each}</select></div>
+        {/if}
+        {#if arrTarget(d.spot)}
+          {@const target = arrTarget(d.spot) === 'sonarr' ? 'Sonarr' : 'Radarr'}
+          <label class="check"><input type="checkbox" checked={ui.arrOn[d.spot.id] ?? true} onchange={(e) => (ui.arrOn[d.spot.id] = e.currentTarget.checked)} /> {t('arrlink.toggle', { app: target })}</label>
         {/if}
         {#if app.incognito}<div class="callout"><Icon name="info" size={18} /><span style="font-size:13px">{t('download.incognito_note', { client: clientName() })}</span></div>{/if}
         <div class="dfoot"><button class="btn" onclick={closeDialog}>{t('common.cancel')}</button>

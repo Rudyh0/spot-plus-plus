@@ -93,6 +93,16 @@ func startNews(t *testing.T) (*nntptest.Server, string, int) {
 	add("Blender 2160p", 0, []string{"a15", "z0"}, 2*time.Hour, nzb)
 	add("Erotisch testspot", 0, []string{"a9", "d75", "z3"}, time.Hour, nil)
 	add("Spel voor pc", 2, []string{"a0", "b0"}, time.Hour, nil)
+	// A film with an IMDb link, for the Radarr link.
+	{
+		id := "nzbmatrix@spot.net"
+		srv.Add("alt.binaries.ftd", id, []string{"Subject: x", "Message-ID: <" + id + ">"}, spotnet.BuildBinary(spotnet.CompressNZB(nzb)))
+		m, err := spotnet.BuildSpot(signer, spotnet.SpotSpec{Title: "The Matrix 1999 1080p", Poster: "Teemong", Description: "Film.", Website: "https://www.imdb.com/title/tt0133093/", Category: 0, Subcats: []string{"a9", "z0"}, Size: 2 << 30, Stamp: now.Add(-30 * time.Minute), NZBSegments: []string{id}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv.Add("free.pt", m.MessageID, m.Header, m.Body)
+	}
 	for _, g := range []string{"free.usenet", "free.willey"} {
 		srv.Add(g, "noise-"+g+"@x", []string{"Subject: x", "From: x <x@x>", "Date: " + now.Add(-48*time.Hour).UTC().Format(time.RFC1123Z), "Message-ID: <noise-" + g + "@x>"}, []string{"x"})
 	}
@@ -122,10 +132,12 @@ func TestEndToEndAPI(t *testing.T) {
 
 	// Fake SABnzbd.
 	var sabAdds int
+	var sabCats []string
 	sab := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("mode") {
 		case "addfile":
 			sabAdds++
+			sabCats = append(sabCats, r.URL.Query().Get("cat"))
 			_, _ = w.Write([]byte(`{"status":true,"nzo_ids":["nzo_1"]}`))
 		case "queue":
 			_, _ = w.Write([]byte(`{"queue":{"slots":[{"nzo_id":"nzo_1","status":"Downloading","percentage":"10"}]}}`))
@@ -308,6 +320,58 @@ func TestEndToEndAPI(t *testing.T) {
 	}
 	if b, _ := json.Marshal(dls.Incognito); strings.Contains(string(b), "Spangas") {
 		t.Fatal("incognito download remembers a title")
+	}
+
+	// Radarr: a film is added first and then sent in Radarr's category.
+	var radarrAdds []map[string]any
+	radarr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Api-Key") != "radarr-key" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch {
+		case r.Method == "GET" && r.URL.Path == "/api/v3/movie/lookup/imdb" && r.URL.Query().Get("imdbId") == "tt0133093":
+			_, _ = w.Write([]byte(`{"title":"The Matrix","tmdbId":603,"year":1999}`))
+		case r.Method == "GET" && r.URL.Path == "/api/v3/movie":
+			_, _ = w.Write([]byte(`[]`))
+		case r.Method == "POST" && r.URL.Path == "/api/v3/movie":
+			var m map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&m)
+			radarrAdds = append(radarrAdds, m)
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":1}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer radarr.Close()
+	if st := c.do("PUT", "/api/v1/admin/settings", map[string]any{"radarr": map[string]any{"enabled": true, "url": radarr.URL, "quality_profile": 4, "root_folder": "/films", "category": "radarr-films", "monitor": "movie"}}, nil); st != 200 {
+		t.Fatalf("radarr settings: %d", st)
+	}
+	c.do("PUT", "/api/v1/admin/secrets", map[string]any{"name": "radarr.apikey", "value": "radarr-key"}, nil)
+	var matrix struct {
+		Spots []map[string]any `json:"spots"`
+	}
+	c.do("GET", "/api/v1/spots?q=matrix", nil, &matrix)
+	if len(matrix.Spots) != 1 {
+		t.Fatalf("matrix spot: %v", matrix.Spots)
+	}
+	mid := strconv.FormatFloat(matrix.Spots[0]["id"].(float64), 'f', 0, 64)
+	var mdl struct {
+		Arr map[string]any `json:"arr"`
+	}
+	if st := c.do("POST", "/api/v1/spots/"+mid+"/download", map[string]any{}, &mdl); st != 200 {
+		t.Fatalf("film download: %d", st)
+	}
+	if mdl.Arr["state"] != "added" || mdl.Arr["app"] != "radarr" || len(radarrAdds) != 1 || sabCats[len(sabCats)-1] != "radarr-films" {
+		t.Fatalf("radarr: %v, posts %d, category %q", mdl.Arr, len(radarrAdds), sabCats[len(sabCats)-1])
+	}
+	if radarrAdds[0]["addOptions"].(map[string]any)["searchForMovie"] != false {
+		t.Fatal("Radarr was asked to search")
+	}
+	// Switched off for one download: no Radarr, the normal category.
+	if st := c.do("POST", "/api/v1/spots/"+mid+"/download", map[string]any{"arr": false}, &mdl); st != 200 || mdl.Arr != nil || len(radarrAdds) != 1 || sabCats[len(sabCats)-1] == "radarr-films" {
+		t.Fatalf("arr off: %v, category %q", mdl.Arr, sabCats[len(sabCats)-1])
 	}
 
 	// Posting a comment goes to Usenet and shows up right away.

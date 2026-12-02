@@ -42,6 +42,18 @@ type Client struct {
 	Categories map[string]string `json:"categories"` // Spot++ type key → client category
 }
 
+// ArrApp is the link with Radarr or Sonarr: films and series sent to the
+// download client are added to its library first, and sent in the category
+// it watches, so it imports them.
+type ArrApp struct {
+	Enabled        bool   `json:"enabled"`
+	URL            string `json:"url"`
+	QualityProfile int    `json:"quality_profile"`
+	RootFolder     string `json:"root_folder"`
+	Category       string `json:"category"` // the download-client category the app watches
+	Monitor        string `json:"monitor"`  // Radarr: movie | none; Sonarr: future | all | none
+}
+
 // App holds all non-secret settings.
 type App struct {
 	SetupComplete bool   `json:"setup_complete"`
@@ -73,7 +85,9 @@ type App struct {
 	ProgressPolling bool   `json:"progress_polling"`
 	// UpdateCheck lets Spot++ ask GitHub every six hours for a newer build
 	// of its release channel.
-	UpdateCheck bool `json:"update_check"`
+	UpdateCheck bool   `json:"update_check"`
+	Radarr      ArrApp `json:"radarr"`
+	Sonarr      ArrApp `json:"sonarr"`
 
 	PublicURL      string   `json:"public_url"`
 	Language       string   `json:"language"` // default language for new users
@@ -107,6 +121,8 @@ func Defaults() App {
 		}},
 		ProgressPolling: true,
 		UpdateCheck:     true,
+		Radarr:          ArrApp{Monitor: "movie"},
+		Sonarr:          ArrApp{Monitor: "future"},
 		Language:        "nl",
 		SessionDays:     30,
 		BackupDaily:     true,
@@ -121,6 +137,8 @@ const (
 	SecretPostPassword   = "post.password"
 	SecretClientAPIKey   = "client.apikey"
 	SecretClientPassword = "client.password"
+	SecretRadarrKey      = "radarr.apikey"
+	SecretSonarrKey      = "sonarr.apikey"
 	SecretServerKey      = "spotnet.server_key"
 )
 

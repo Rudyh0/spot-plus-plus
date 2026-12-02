@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rudyh0/spot-plus-plus/internal/arr"
 	"github.com/rudyh0/spot-plus-plus/internal/auth"
 	"github.com/rudyh0/spot-plus-plus/internal/cache"
 	"github.com/rudyh0/spot-plus-plus/internal/downloads"
@@ -241,10 +242,15 @@ func (a *API) spotDetail(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	app := a.Settings.Get()
+	// Which app a download of this spot can also go to ("" = none).
+	arrApp := ""
+	if u.Can(auth.PermDownload) {
+		arrApp, _ = a.arrFor(d)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"spot": d, "more_by_poster": others,
 		"client": app.Client.Type, "client_category": app.Client.Categories[d.TypeKey],
-		"groups": app.Groups,
+		"groups": app.Groups, "arr": arrApp,
 	})
 	return nil
 }
@@ -420,6 +426,9 @@ func (a *API) download(w http.ResponseWriter, r *http.Request) error {
 		Name      string `json:"name"`
 		Category  string `json:"category"`
 		Incognito bool   `json:"incognito"`
+		// Arr adds a film to Radarr or a series to Sonarr first; nil = the
+		// default (on, except in incognito).
+		Arr *bool `json:"arr"`
 	}
 	if err := decode(r, &req); err != nil {
 		return err
@@ -438,7 +447,24 @@ func (a *API) download(w http.ResponseWriter, r *http.Request) error {
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	inc := req.Incognito || !prefBool(u, "track_downloads", true)
-	dl, err := a.Downloads.Send(ctx, downloads.Request{UserID: u.ID, Spot: d, Name: strings.TrimSpace(req.Name), Category: strings.TrimSpace(req.Category), Incognito: inc})
+	cat := strings.TrimSpace(req.Category)
+	var arrRes *arr.Result
+	if app, cfg := a.arrFor(d); app != "" {
+		want := !req.Incognito
+		if req.Arr != nil {
+			want = *req.Arr
+		}
+		if want {
+			res := a.ensureArr(ctx, app, cfg, d)
+			arrRes = &res
+			// The app imports what it finds in its own category, once the
+			// film or series is in its library.
+			if cat == "" && cfg.Category != "" && (res.State == arr.StateAdded || res.State == arr.StateExists) {
+				cat = cfg.Category
+			}
+		}
+	}
+	dl, err := a.Downloads.Send(ctx, downloads.Request{UserID: u.ID, Spot: d, Name: strings.TrimSpace(req.Name), Category: cat, Incognito: inc})
 	if err != nil {
 		switch {
 		case errors.Is(err, downloads.ErrNoClient):
@@ -453,8 +479,55 @@ func (a *API) download(w http.ResponseWriter, r *http.Request) error {
 	if !inc {
 		_ = a.Store.MarkViewed(r.Context(), u.ID, d.ID)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"download": dl, "incognito": inc})
+	writeJSON(w, http.StatusOK, map[string]any{"download": dl, "incognito": inc, "arr": arrRes})
 	return nil
+}
+
+// arrFor returns Radarr for a film and Sonarr for a series when that link
+// is set up, and nothing for erotica of any kind.
+func (a *API) arrFor(d *store.Detail) (string, settings.ArrApp) {
+	if d.Adult || spotnet.AnyErotic(d.Category, d.Z, d.Subcats) || d.Category != spotnet.CatImage {
+		return "", settings.ArrApp{}
+	}
+	app := a.Settings.Get()
+	switch d.Z {
+	case "z0":
+		if app.Radarr.Enabled && app.Radarr.URL != "" {
+			return arr.Radarr, app.Radarr
+		}
+	case "z1":
+		if app.Sonarr.Enabled && app.Sonarr.URL != "" {
+			return arr.Sonarr, app.Sonarr
+		}
+	}
+	return "", settings.ArrApp{}
+}
+
+// ensureArr adds the film or series to Radarr or Sonarr. Monitoring the
+// downloaded episode in Sonarr finishes in the background.
+func (a *API) ensureArr(ctx context.Context, app string, cfg settings.ArrApp, d *store.Detail) arr.Result {
+	name := settings.SecretRadarrKey
+	if app == arr.Sonarr {
+		name = settings.SecretSonarrKey
+	}
+	key, err := a.Settings.Secret(ctx, name)
+	if err != nil || key == "" {
+		return arr.Result{App: app, State: arr.StateFailed, Error: "no API key"}
+	}
+	c := arr.New(app, arr.Config{URL: cfg.URL, APIKey: key, QualityProfile: cfg.QualityProfile, RootFolder: cfg.RootFolder, Monitor: cfg.Monitor})
+	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	res := c.Ensure(actx, arr.Spot{Title: d.Title, IMDb: d.IMDb, TVDB: d.TVDB, Season: d.Season, Episode: d.Episode}, func(fn func(context.Context)) {
+		go func() {
+			bctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			fn(bctx)
+		}()
+	})
+	if res.State == arr.StateFailed && a.Log != nil {
+		a.Log.Warn("adding to "+app+" failed", "error", res.Error)
+	}
+	return res
 }
 
 // Hub types.

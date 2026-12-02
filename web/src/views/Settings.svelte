@@ -6,13 +6,13 @@
   import type { UpdateStatus } from '../lib/types'
   import { clock, dateOnly, duration, fullDate, size, whenText } from '../lib/format'
   import { navigate } from '../lib/router.svelte'
-  import { ui } from '../lib/ui.svelte'
+  import { clientName, ui } from '../lib/ui.svelte'
 
   let { tab }: { tab: string } = $props()
   const admin = $derived(!!app.user?.admin)
   const personal = ['general', 'privacy']
-  const adminTabs = ['server', 'retrieve', 'client', 'images', 'security', 'storage', 'about']
-  const icons: Record<string, string> = { general: 'settings', privacy: 'incog', server: 'server', retrieve: 'refresh', client: 'download', images: 'image', security: 'shield', storage: 'db', about: 'info' }
+  const adminTabs = ['server', 'retrieve', 'client', 'arr', 'images', 'security', 'storage', 'about']
+  const icons: Record<string, string> = { general: 'settings', privacy: 'incog', server: 'server', retrieve: 'refresh', client: 'download', arr: 'link', images: 'image', security: 'shield', storage: 'db', about: 'info' }
   const cur = $derived(personal.includes(tab) || (admin && adminTabs.includes(tab)) ? tab : 'general')
 
   // Admin data.
@@ -49,18 +49,18 @@
       const r = await put<{ settings: any }>('/admin/settings', p)
       S = r.settings
       toast(msg)
-      if ('client_type' in p || 'client_categories' in p) void loadBoot()
+      if ('client_type' in p || 'client_categories' in p || 'radarr' in p || 'sonarr' in p) void loadBoot()
       if ('retrieve_every' in p) void refreshRetrieve()
     } catch (e) {
       toast(errText(e), { kind: 'bad' })
       await loadAdmin()
     }
   }
-  async function setSecret(name: string, value: string) {
+  async function setSecret(name: string, value: string, quiet = false) {
     try {
       await put('/admin/secrets', { name, value })
       secrets[name] = !!value
-      toast(t('settings.saved'))
+      if (!quiet) toast(t('settings.saved'))
     } catch (e) {
       toast(errText(e), { kind: 'bad' })
     }
@@ -139,6 +139,39 @@
     } finally {
       testing = false
     }
+  }
+  // Radarr and Sonarr.
+  type ArrTest = { ok: boolean; version?: string; profiles?: { id: number; name: string }[]; root_folders?: string[]; category?: string; error_code?: string; error?: string }
+  let arrForm = $state<Record<string, { enabled: boolean; url: string; key: string; quality_profile: number; root_folder: string; category: string; monitor: string }>>({})
+  let arrTest = $state<Record<string, ArrTest | null>>({ radarr: null, sonarr: null })
+  let arrBusy = $state('')
+  $effect(() => {
+    if (S) for (const k of ['radarr', 'sonarr']) arrForm[k] = { ...S[k], key: '' }
+  })
+  async function testArr(k: string) {
+    arrBusy = k
+    arrTest[k] = null
+    try {
+      const f = arrForm[k]
+      const r = await post<ArrTest>('/admin/test/arr', { app: k, url: f.url.trim(), api_key: f.key.trim() || undefined })
+      arrTest[k] = r
+      if (r.ok) {
+        // Fill in what is still empty from what the app reports.
+        if (!f.quality_profile && r.profiles?.length) f.quality_profile = r.profiles[0].id
+        if (!f.root_folder && r.root_folders?.length) f.root_folder = r.root_folders[0]
+        if (!f.category && r.category) f.category = r.category
+      }
+    } catch (e) {
+      arrTest[k] = { ok: false, error: errText(e) }
+    } finally {
+      arrBusy = ''
+    }
+  }
+  async function saveArr(k: string) {
+    const { key, ...f } = arrForm[k]
+    f.url = f.url.trim()
+    if (key.trim()) await setSecret(k + '.apikey', key.trim(), true)
+    await patch({ [k]: f })
   }
   const typeKeys = ['0z0', '0z1', '0z2', '0z3', '0z4', '1z0', '1z1', '1z2', '1z3', '2', '3']
 
@@ -308,6 +341,28 @@
           {/each}
         </tbody></table><div class="spread pad" style="border-top:1px solid var(--border);padding:14px 20px"><span class="hint">{t('settings.client.mapping_hint')}</span><button class="btn btn-sm btn-primary" onclick={saveClient}>{t('common.save')}</button></div></section>
       {/if}
+    {:else if cur === 'arr'}
+      <div class="callout" style="margin-bottom:16px"><Icon name="info" size={18} /><span style="font-size:13px">{t('arrlink.intro')}</span></div>
+      {#each ['radarr', 'sonarr'] as k (k)}
+        {@const f = arrForm[k]}
+        {@const r = arrTest[k]}
+        {@const name = k === 'radarr' ? 'Radarr' : 'Sonarr'}
+        {#if f}
+          <section class="card"><div class="chead"><h2 class="h3">{name}</h2><span class="hint">{t(k === 'radarr' ? 'arrlink.radarr_d' : 'arrlink.sonarr_d')}</span></div><div class="sect">
+            <div class="setrow">{@render row(t('arrlink.enabled', { app: name }), t('arrlink.enabled_d', { app: name }))}<div class="ctl"><label class="switch"><input type="checkbox" bind:checked={f.enabled} /><span class="tr"></span></label></div></div>
+            <div class="setrow">{@render row(t('arrlink.url'), t('arrlink.url_d', { app: name }))}<div class="ctl"><input class="input mono" bind:value={f.url} style="width:260px" placeholder={k === 'radarr' ? 'http://radarr:7878' : 'http://sonarr:8989'} autocomplete="off" /></div></div>
+            <div class="setrow">{@render row(t('setup.s7.apikey'), t('arrlink.key_d', { app: name }))}<div class="ctl"><input class="input mono" type="password" bind:value={f.key} style="width:260px" autocomplete="off" placeholder={secrets[k + '.apikey'] ? t('common.stored') : t('common.not_set')} /></div></div>
+            <div class="setrow">{@render row(t('arrlink.profile'), t('arrlink.profile_d'))}<div class="ctl">{#if r?.ok && r.profiles}<select class="input" style="width:260px" bind:value={f.quality_profile}>{#each r.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select>{:else}<span class="hint">{f.quality_profile ? t('arrlink.profile_id', { id: f.quality_profile }) : t('arrlink.test_first')}</span>{/if}</div></div>
+            <div class="setrow">{@render row(t('arrlink.root'), t('arrlink.root_d'))}<div class="ctl">{#if r?.ok && r.root_folders}<select class="input mono" style="width:260px" bind:value={f.root_folder}>{#each r.root_folders as p (p)}<option value={p}>{p}</option>{/each}{#if f.root_folder && !r.root_folders.includes(f.root_folder)}<option value={f.root_folder}>{f.root_folder}</option>{/if}</select>{:else}<span class="hint mono">{f.root_folder || t('arrlink.test_first')}</span>{/if}</div></div>
+            <div class="setrow">{@render row(t('arrlink.monitor'), t(k === 'radarr' ? 'arrlink.monitor_radarr_d' : 'arrlink.monitor_sonarr_d'))}<div class="ctl"><select class="input" style="width:260px" bind:value={f.monitor}>{#each k === 'radarr' ? ['movie', 'none'] : ['future', 'all', 'none'] as m (m)}<option value={m}>{t('arrlink.monitors.' + m)}</option>{/each}</select></div></div>
+            <div class="setrow">{@render row(t('arrlink.category'), t('arrlink.category_d', { app: name, client: clientName() || 'SABnzbd' }))}<div class="ctl"><input class="input mono" bind:value={f.category} style="width:260px" placeholder={t('settings.client.no_category')} autocomplete="off" /></div></div>
+          </div>
+          <div class="spread pad" style="border-top:1px solid var(--border);padding:14px 20px;flex-wrap:wrap;gap:8px">
+            <span class="hint">{#if arrBusy === k}{t('setup.s4.connecting', { host: f.url })}{:else if r?.ok}{t('arrlink.connected', { app: name, version: r.version || '' })}{#if r.category === ''} · {t('arrlink.no_client_category', { app: name })}{/if}{:else if r}<span style="color:var(--danger)">{has('errors.' + r.error_code) ? t('errors.' + r.error_code, { app: name }) : r.error}</span>{/if}</span>
+            <div class="row-flex"><button class="btn btn-sm" onclick={() => testArr(k)} disabled={!!arrBusy || !f.url.trim()}><Icon name="plug" size={14} />{t('setup.s4.test')}</button><button class="btn btn-sm btn-primary" onclick={() => saveArr(k)}>{t('common.save')}</button></div>
+          </div></section>
+        {/if}
+      {/each}
     {:else if cur === 'images'}
       <section class="card"><div class="chead"><h2 class="h3">{t('settings.images.title')}</h2></div>
         <div class="pad stack g8"><div class="spread"><span class="t">{S.image_cache_mb ? t('settings.images.used', { used: size(cacheUsed), max: size(S.image_cache_mb * 1048576) }) : t('settings.images.used_unlimited', { used: size(cacheUsed) })}</span><span class="hint tab">{sys ? t('settings.images.count', { count: sys.cached_images }) : ''}</span></div>
