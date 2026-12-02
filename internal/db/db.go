@@ -292,7 +292,15 @@ func (d *DB) Backup(ctx context.Context, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 		return err
 	}
-	_, err := d.W.ExecContext(ctx, `VACUUM INTO ?`, dst)
+	// A connection of its own: VACUUM INTO only reads, so in WAL mode it
+	// runs next to the writer instead of holding it for the whole copy.
+	c, err := sql.Open("sqlite3", "file:"+d.Path+"?_busy_timeout=15000")
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	c.SetMaxOpenConns(1)
+	_, err = c.ExecContext(ctx, `VACUUM INTO ?`, dst)
 	return err
 }
 

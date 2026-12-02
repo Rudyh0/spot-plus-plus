@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base32"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/rudyh0/spot-plus-plus/internal/api"
@@ -198,21 +200,44 @@ func (a *App) setupToken() string {
 // SetupToken exposes the token (tests).
 func (a *App) SetupToken() string { return a.setupToken() }
 
-// backup writes a consistent copy and removes old automatic backups.
+// errNoSpace means a backup was skipped because the disk is too full.
+var errNoSpace = errors.New("not enough free disk space for a backup")
+
+// backup writes a consistent copy and removes old automatic backups. Old
+// backups go first, so at most BackupKeep exist at any time; a backup that
+// would not fit with room to spare is skipped.
 func (a *App) backup(ctx context.Context) (string, error) {
 	dir := filepath.Join(a.opt.DataDir, "backups")
-	path := filepath.Join(dir, "spotpp-"+time.Now().Format("2006-01-02-150405")+".db")
-	if err := a.DB.Backup(ctx, path); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
-	a.rotateBackups(dir)
+	a.rotateBackups(dir, 1)
+	need := a.DB.Size() + a.DB.Size()/10
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err == nil {
+		if free := int64(st.Bavail) * int64(st.Bsize); free < need+(1<<30) {
+			a.Log.Warn("backup skipped", "reason", "disk almost full", "free_bytes", free, "needed_bytes", need)
+			return "", errNoSpace
+		}
+	}
+	path := filepath.Join(dir, "spotpp-"+time.Now().Format("2006-01-02-150405")+".db")
+	if err := a.DB.Backup(ctx, path); err != nil {
+		_ = os.Remove(path)
+		return "", err
+	}
 	return path, nil
 }
 
-func (a *App) rotateBackups(dir string) {
+// rotateBackups removes the oldest automatic backups until room more fit
+// without going over BackupKeep.
+func (a *App) rotateBackups(dir string, room int) {
 	keep := a.Settings.Get().BackupKeep
 	if keep < 1 {
 		keep = 7
+	}
+	keep -= room
+	if keep < 0 {
+		keep = 0
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -255,7 +280,7 @@ func (a *App) cleanup(ctx context.Context) error {
 		return err
 	}
 	if app.BackupDaily {
-		if _, err := a.backup(ctx); err != nil {
+		if _, err := a.backup(ctx); err != nil && !errors.Is(err, errNoSpace) {
 			return err
 		}
 	}

@@ -11,12 +11,16 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/rudyh0/spot-plus-plus/internal/nntp/nntptest"
+	"github.com/rudyh0/spot-plus-plus/internal/settings"
 	"github.com/rudyh0/spot-plus-plus/internal/spotnet"
 )
 
@@ -397,5 +401,38 @@ func TestEndToEndAPI(t *testing.T) {
 	c.do("POST", "/api/v1/auth/logout", nil, nil)
 	if st := c.do("GET", "/api/v1/me", nil, &e); st != 401 {
 		t.Fatalf("after logout: %d", st)
+	}
+}
+
+func TestBackupKeepsAtMostBackupKeep(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	a, err := New(ctx, Options{DataDir: dir, SecretPath: dir + "/none", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Shutdown(ctx)
+	if _, err := a.Settings.Update(ctx, func(s *settings.App) error { s.BackupKeep = 2; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	bdir := filepath.Join(dir, "backups")
+	_ = os.MkdirAll(bdir, 0o750)
+	for _, n := range []string{"spotpp-2026-01-01-000000.db", "spotpp-2026-01-02-000000.db", "spotpp-before-migration-1.db"} {
+		_ = os.WriteFile(filepath.Join(bdir, n), []byte("x"), 0o600)
+	}
+	path, err := a.backup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := os.ReadDir(bdir)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	want := []string{"spotpp-2026-01-02-000000.db", filepath.Base(path), "spotpp-before-migration-1.db"}
+	sort.Strings(want)
+	sort.Strings(names)
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("backups: %v, want %v", names, want)
 	}
 }

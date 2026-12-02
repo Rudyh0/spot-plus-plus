@@ -145,3 +145,30 @@ func TestLaterCoalescesAndCloseWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A backup reads on a connection of its own, so it does not wait for (or
+// hold) the writer.
+func TestBackupNextToWriter(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "t.db"), "", quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	tx, err := d.W.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO settings(key, value) VALUES ('busy', '1')`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	dst := filepath.Join(t.TempDir(), "b.db")
+	if err := d.Backup(ctx, dst); err != nil {
+		t.Fatalf("backup while the writer is busy: %v", err)
+	}
+	if st, err := os.Stat(dst); err != nil || st.Size() == 0 {
+		t.Fatalf("backup file: %v", err)
+	}
+}
