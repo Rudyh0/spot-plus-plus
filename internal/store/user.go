@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -23,10 +24,12 @@ func (s *Store) SetFavorite(ctx context.Context, userID, spotID int64, on bool) 
 }
 
 // MarkViewed records that a user opened a spot.
+// The write happens in the background, so opening a spot never waits for
+// the database writer.
 func (s *Store) MarkViewed(ctx context.Context, userID, spotID int64) error {
-	_, err := s.DB.W.ExecContext(ctx, `INSERT INTO views(user_id, spot_id, viewed_at) SELECT ?, id, ? FROM spots WHERE id = ?
+	s.DB.Later(fmt.Sprintf("view:%d:%d", userID, spotID), `INSERT INTO views(user_id, spot_id, viewed_at) SELECT ?, id, ? FROM spots WHERE id = ?
 		ON CONFLICT(user_id, spot_id) DO UPDATE SET viewed_at = excluded.viewed_at`, userID, s.Now().Unix(), spotID)
-	return err
+	return nil
 }
 
 // ClearViews removes a user's view history.

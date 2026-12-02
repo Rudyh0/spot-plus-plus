@@ -12,7 +12,6 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/rudyh0/spot-plus-plus/internal/db"
@@ -107,31 +106,14 @@ type Service struct {
 	// Limiter limits login attempts.
 	Limiter *Limiter
 	now     func() time.Time
-
-	pending sync.Map // keys of activity writes in flight
-	wg      sync.WaitGroup
 }
 
 // later writes activity (last seen, last visit) in the background, so a
 // page never waits for the database writer while a retrieve keeps it busy.
-// A write for a key that is still in flight is skipped: it is only a
-// timestamp and the next request writes a newer one.
-func (s *Service) later(key, query string, args ...any) {
-	if _, busy := s.pending.LoadOrStore(key, true); busy {
-		return
-	}
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		defer s.pending.Delete(key)
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		_, _ = s.db.W.ExecContext(ctx, query, args...)
-	}()
-}
+func (s *Service) later(key, query string, args ...any) { s.db.Later(key, query, args...) }
 
-// Wait waits for background activity writes (before closing the database).
-func (s *Service) Wait() { s.wg.Wait() }
+// Wait waits for background activity writes.
+func (s *Service) Wait() { s.db.Wait() }
 
 // New returns a service.
 func New(d *db.DB) *Service {

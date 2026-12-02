@@ -19,10 +19,27 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	sqlite3 "github.com/mattn/go-sqlite3"
 )
+
+// writerDriver opens the writer connection without automatic checkpoints:
+// SQLite would run them on the writing connection right after a commit, and
+// with a large WAL that holds the writer for many seconds. The checkpointer
+// does that work on its own connection instead. journal_size_limit lets the
+// WAL file shrink again after a checkpoint.
+const writerDriver = "sqlite3_spotpp_writer"
+
+const writerPragmas = `PRAGMA wal_autocheckpoint=0; PRAGMA journal_size_limit=67108864;`
+
+func init() {
+	sql.Register(writerDriver, &sqlite3.SQLiteDriver{ConnectHook: func(c *sqlite3.SQLiteConn) error {
+		_, err := c.Exec(writerPragmas, nil)
+		return err
+	}})
+}
 
 //go:embed migrations/*.sql
 var migrations embed.FS
@@ -32,6 +49,13 @@ type DB struct {
 	W    *sql.DB // single writer connection
 	R    *sql.DB // read-only pool
 	Path string
+
+	cp     *sql.DB // connection for checkpoints
+	stop   chan struct{}
+	done   chan struct{}
+	later  sync.Map // keys of background writes in flight
+	wg     sync.WaitGroup
+	closed sync.Once
 }
 
 // Open opens (and creates) the database at path and migrates it to the
@@ -42,7 +66,7 @@ func Open(path, backupDir string, log *slog.Logger) (*DB, error) {
 		return nil, err
 	}
 	common := "_foreign_keys=on&_busy_timeout=15000&_synchronous=NORMAL"
-	w, err := sql.Open("sqlite3", "file:"+path+"?_journal_mode=WAL&_txlock=immediate&"+common)
+	w, err := sql.Open(writerDriver, "file:"+path+"?_journal_mode=WAL&_txlock=immediate&"+common)
 	if err != nil {
 		return nil, err
 	}
@@ -81,15 +105,86 @@ func Open(path, backupDir string, log *slog.Logger) (*DB, error) {
 		return nil, err
 	}
 	d.R = r
+
+	cp, err := sql.Open("sqlite3", "file:"+path+"?"+common)
+	if err != nil {
+		w.Close()
+		r.Close()
+		return nil, err
+	}
+	cp.SetMaxOpenConns(1)
+	d.cp = cp
+	d.stop, d.done = make(chan struct{}), make(chan struct{})
+	go d.checkpointer()
 	return d, nil
 }
 
+// checkpointInterval is how often the WAL is copied into the database.
+const checkpointInterval = 2 * time.Second
+
+// checkpointer copies the WAL into the database file in the background. A
+// passive checkpoint never blocks the writer or the readers; it copies what
+// no reader still needs, and the WAL starts over once all of it is copied.
+func (d *DB) checkpointer() {
+	defer close(d.done)
+	t := time.NewTicker(checkpointInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-d.stop:
+			return
+		case <-t.C:
+			_, _, _ = d.Checkpoint(context.Background())
+		}
+	}
+}
+
+// Checkpoint runs a passive checkpoint and returns the frames in the WAL
+// and how many of them are in the database file now.
+func (d *DB) Checkpoint(ctx context.Context) (logFrames, copied int64, err error) {
+	var busy int
+	err = d.cp.QueryRowContext(ctx, `PRAGMA wal_checkpoint(PASSIVE)`).Scan(&busy, &logFrames, &copied)
+	return
+}
+
+// Later runs a small write in the background, for bookkeeping a page should
+// not wait for (last seen, viewed spots) while a retrieve keeps the writer
+// busy. A write for a key that is still in flight is skipped.
+func (d *DB) Later(key, query string, args ...any) {
+	if _, busy := d.later.LoadOrStore(key, true); busy {
+		return
+	}
+	d.wg.Add(1)
+	go func() {
+		defer d.wg.Done()
+		defer d.later.Delete(key)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		_, _ = d.W.ExecContext(ctx, query, args...)
+	}()
+}
+
+// Wait waits for writes started with Later.
+func (d *DB) Wait() { d.wg.Wait() }
+
 // Close closes both pools after an optimize pass.
 func (d *DB) Close() error {
-	_, _ = d.W.Exec(`PRAGMA optimize`)
-	err1 := d.R.Close()
-	err2 := d.W.Close()
-	return errors.Join(err1, err2)
+	var err error
+	d.closed.Do(func() {
+		if d.stop != nil {
+			close(d.stop)
+			<-d.done
+		}
+		d.Wait()
+		_, _ = d.W.Exec(`PRAGMA optimize`)
+		var err0 error
+		if d.cp != nil {
+			_, _ = d.cp.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`) // best effort
+			err0 = d.cp.Close()
+		}
+		err = errors.Join(err0, d.R.Close(), d.W.Close())
+	})
+	return err
 }
 
 // Tx runs fn in a write transaction.

@@ -2,11 +2,14 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -73,5 +76,72 @@ func TestBackup(t *testing.T) {
 	}
 	if st, err := os.Stat(dst); err != nil || st.Size() == 0 {
 		t.Fatalf("backup missing: %v", err)
+	}
+}
+
+// The writer never checkpoints itself; the background checkpointer does, and
+// the WAL file shrinks back after it.
+func TestCheckpointsOffTheWriter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+	d, err := Open(path, "", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var auto int
+	if err := d.W.QueryRow(`PRAGMA wal_autocheckpoint`).Scan(&auto); err != nil || auto != 0 {
+		t.Fatalf("writer wal_autocheckpoint = %d (%v), want 0", auto, err)
+	}
+	ctx := context.Background()
+	big := strings.Repeat("x", 4000)
+	for i := 0; i < 3000; i++ {
+		if _, err := d.W.Exec(`INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, fmt.Sprintf("k%d", i%500), big); err != nil {
+			t.Fatal(err)
+		}
+	}
+	logFrames, copied, err := d.Checkpoint(ctx)
+	if err != nil || logFrames == 0 || copied != logFrames {
+		t.Fatalf("checkpoint: %d of %d frames (%v)", copied, logFrames, err)
+	}
+	// The next write starts the WAL over and the size limit truncates it.
+	if _, err := d.W.Exec(`INSERT INTO settings(key, value) VALUES ('x', 'y') ON CONFLICT(key) DO UPDATE SET value = excluded.value`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := d.Checkpoint(ctx); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(path + "-wal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Size() > 64<<20 {
+		t.Fatalf("WAL still %d bytes", st.Size())
+	}
+}
+
+func TestLaterCoalescesAndCloseWaits(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "t.db"), "", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := d.W.Begin() // the writer is busy
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	d.Later("k", `INSERT INTO settings(key, value) VALUES ('a', '1')`)
+	d.Later("k", `INSERT INTO settings(key, value) VALUES ('b', '1')`) // skipped: same key in flight
+	if time.Since(start) > 100*time.Millisecond {
+		t.Fatal("Later waited for the writer")
+	}
+	_ = tx.Rollback()
+	d.Wait()
+	var n int
+	_ = d.R.QueryRow(`SELECT count(*) FROM settings WHERE key IN ('a', 'b')`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("rows written: %d, want 1", n)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
 	}
 }

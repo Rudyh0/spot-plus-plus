@@ -443,6 +443,9 @@ func (s *Store) Posters(ctx context.Context, prefix string, limit int, adult boo
 }
 
 // List returns spots for the parameters.
+// queryHook lets tests see the SQL of List.
+var queryHook func(query string, args []any)
+
 func (s *Store) List(ctx context.Context, p ListParams) (*ListResult, error) {
 	if p.Limit <= 0 || p.Limit > 500 {
 		p.Limit = 50
@@ -504,6 +507,9 @@ func (s *Store) List(ctx context.Context, p ListParams) (*ListResult, error) {
 	// Argument order: per-user columns, the rank MATCH (first in b.args
 	// when sorting on relevance), the conditions, then paging.
 	args = append(args, p.Limit, p.Offset)
+	if queryHook != nil {
+		queryHook(sqlq, args)
+	}
 	rows, err := s.DB.R.QueryContext(ctx, sqlq, args...)
 	if err != nil {
 		if isFTSError(err) {
