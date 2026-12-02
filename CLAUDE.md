@@ -8,8 +8,8 @@ Spot++ is een moderne Spotnet-webclient en Newznab-indexer in één Docker-conta
 2. Interactieve mockups: afgerond (`docs/design/prototype.html`).
 3. Goedkeuring van het ontwerp: visueel goedgekeurd op 2 december 2026.
 4. GitHub en GHCR inrichten: afgerond op 2 december 2026 (eerste `:dev`-image gepubliceerd).
-5. Technische architectuur: voorstel in `docs/design/fase-5-architectuur.md`, wacht op goedkeuring.
-6. Volledige ontwikkeling.
+5. Technische architectuur: goedgekeurd op 2 december 2026 (`docs/design/fase-5-architectuur.md`), met het advies: geen trigramindex op omschrijvingen, setup-token in de containerlogs.
+6. Volledige ontwikkeling: bezig (zonder tussentijdse mijlpalen, op verzoek van de eigenaar).
 7. Testen en opleveren.
 
 ## Vaste besluiten (zie `docs/design/fase-1-onderzoek-en-productontwerp.md`, §1a)

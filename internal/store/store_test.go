@@ -1,0 +1,232 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/rudyh0/spot-plus-plus/internal/db"
+	"github.com/rudyh0/spot-plus-plus/internal/search"
+	"github.com/rudyh0/spot-plus-plus/internal/spotnet"
+)
+
+func newStore(t *testing.T) *Store {
+	t.Helper()
+	d, err := db.Open(filepath.Join(t.TempDir(), "t.db"), "", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	return New(d)
+}
+
+var seq int
+
+func hdr(title, poster, tag string, cat int, z string, subcats string, size int64, age time.Duration) *spotnet.Header {
+	seq++
+	return &spotnet.Header{
+		MessageID: "spot" + strings.Repeat("x", seq%5) + string(rune('a'+seq%26)) + time.Now().Format("150405.000000000") + "@spot.net",
+		ArticleNr: int64(1000 + seq), Title: title, Poster: poster, Tag: tag, Category: cat, Z: z,
+		Subcats: spotnet.ParseSubcatString(subcats), Size: size, Stamp: time.Now().Add(-age).Unix(), Verified: true, SpotterID: "abc",
+	}
+}
+
+func seed(t *testing.T, s *Store, hs ...*spotnet.Header) {
+	t.Helper()
+	ctx := context.Background()
+	err := s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		n, err := s.InsertHeaders(ctx, tx, hs, ImportOptions{ImportAdult: true})
+		if err == nil && n != len(hs) {
+			t.Errorf("inserted %d of %d", n, len(hs))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func titles(r *ListResult) []string {
+	var out []string
+	for _, s := range r.Spots {
+		out = append(out, s.Title)
+	}
+	return out
+}
+
+func TestStrictSearch(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	spangas := hdr("Spangas Seizoen 5 NL Gesproken", "Teemong", "", 0, "z1", "|a9|d11|z1|", 4<<30, time.Hour)
+	other := hdr("Sponge Bob NL", "Spangasfan", "spangas", 0, "z1", "|a9|z1|", 1<<30, 2*time.Hour)
+	movie := hdr("Blender 2160p NL subs", "Retro", "", 0, "z0", "|a9|z0|", 20<<30, 3*time.Hour)
+	adult := hdr("Spangas parodie", "X", "", 0, "z3", "|a9|z3|", 1<<30, 4*time.Hour)
+	seed(t, s, spangas, other, movie, adult)
+
+	// Title only (default): never a spot without "spangas" in the title.
+	r, err := s.List(ctx, ListParams{Query: "Spangas", Count: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(r); len(got) != 1 || got[0] != spangas.Title || r.Total != 1 {
+		t.Fatalf("title search: %v total %d", got, r.Total)
+	}
+	// With poster and tag enabled the other spot matches, with a snippet.
+	r, _ = s.List(ctx, ListParams{Query: "spangas", Fields: []string{search.FieldTitle, search.FieldPoster, search.FieldTag}})
+	if len(r.Spots) != 2 {
+		t.Fatalf("poster/tag search: %v", titles(r))
+	}
+	for _, sp := range r.Spots {
+		if sp.Title == other.Title && (sp.Snippet == nil || sp.Snippet.Field != search.FieldPoster) {
+			t.Fatalf("snippet: %+v", sp.Snippet)
+		}
+	}
+	// Erotica: hidden by default, included when the caller allows it.
+	r, _ = s.List(ctx, ListParams{Query: "spangas", Adult: AdultInclude})
+	if len(r.Spots) != 2 {
+		t.Fatalf("adult include: %v", titles(r))
+	}
+	// Substring for 4+ characters, word start for short terms.
+	r, _ = s.List(ctx, ListParams{Query: "pangas"})
+	if len(r.Spots) != 1 {
+		t.Fatalf("substring: %v", titles(r))
+	}
+	r, _ = s.List(ctx, ListParams{Query: "pan"})
+	if len(r.Spots) != 0 {
+		t.Fatalf("short term matched inside a word: %v", titles(r))
+	}
+	r, _ = s.List(ctx, ListParams{Query: "nl"})
+	if len(r.Spots) != 3 {
+		t.Fatalf("short term: %v", titles(r))
+	}
+	// AND, NOT, phrase, size.
+	r, _ = s.List(ctx, ListParams{Query: "nl -spangas"})
+	if len(r.Spots) != 2 {
+		t.Fatalf("not: %v", titles(r))
+	}
+	r, _ = s.List(ctx, ListParams{Query: `"nl gesproken"`})
+	if len(r.Spots) != 1 {
+		t.Fatalf("phrase: %v", titles(r))
+	}
+	r, _ = s.List(ctx, ListParams{Query: `nl >10gb`})
+	if len(r.Spots) != 1 || r.Spots[0].Title != movie.Title {
+		t.Fatalf("size: %v", titles(r))
+	}
+	// Category filters and subcategories.
+	r, _ = s.List(ctx, ListParams{Types: []string{"0z0"}})
+	if len(r.Spots) != 1 {
+		t.Fatalf("type: %v", titles(r))
+	}
+	r, _ = s.List(ctx, ListParams{Subcats: []string{"d11"}})
+	if len(r.Spots) != 1 {
+		t.Fatalf("subcat: %v", titles(r))
+	}
+	// Spelling suggestion only when there are no results, and only one that works.
+	r, _ = s.List(ctx, ListParams{Query: "Blendr"})
+	if len(r.Spots) != 0 || r.Suggestion != "blender" {
+		t.Fatalf("suggestion %q results %d", r.Suggestion, len(r.Spots))
+	}
+	r, _ = s.List(ctx, ListParams{Query: "Spangas"})
+	if r.Suggestion != "" {
+		t.Fatal("suggestion with results")
+	}
+	// Bad input never reaches FTS raw.
+	if _, err := s.List(ctx, ListParams{Query: `"" ) OR * NEAR(`}); err != nil && err != ErrBadQuery {
+		t.Fatalf("bad query: %v", err)
+	}
+	// Sorting.
+	r, _ = s.List(ctx, ListParams{Sort: "size"})
+	if r.Spots[0].Title != movie.Title {
+		t.Fatalf("size sort: %v", titles(r))
+	}
+}
+
+func TestDescriptionCommentsAndModeration(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	a := hdr("Een film", "P", "", 0, "z0", "|a9|z0|", 1, time.Hour)
+	b := hdr("Andere film", "P", "", 0, "z0", "|a9|z0|", 1, time.Hour)
+	seed(t, s, a, b)
+	id, _ := s.IDByMessageID(ctx, a.MessageID)
+	err := s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		return s.SetFull(ctx, tx, id, &spotnet.Full{Title: "Een film (2024)", Description: "Met [b]Nederlandse[/b] ondertitels.\nIMDb tt1234567", Website: "https://www.imdb.com/title/tt1234567/"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.Get(ctx, id, 0, 0)
+	if err != nil || d.IMDb != "1234567" || d.FullState != 1 || !strings.Contains(d.Description, "<b>Nederlandse</b>") {
+		t.Fatalf("detail %+v %v", d, err)
+	}
+	r, _ := s.List(ctx, ListParams{Query: "ondertitels"})
+	if len(r.Spots) != 0 {
+		t.Fatal("description searched by default")
+	}
+	r, _ = s.List(ctx, ListParams{Query: "ondertitels", Fields: []string{search.FieldTitle, search.FieldDescription}})
+	if len(r.Spots) != 1 || r.Spots[0].Snippet == nil || r.Spots[0].Snippet.Field != search.FieldDescription {
+		t.Fatalf("description search: %v", titles(r))
+	}
+	r, _ = s.List(ctx, ListParams{IMDb: "tt1234567"})
+	if len(r.Spots) != 1 {
+		t.Fatal("imdb filter")
+	}
+
+	// Comments: header, body, counts, search.
+	ref := spotnet.CommentRef{MessageID: "c1." + b.MessageID, SpotMsgID: b.MessageID, Rating: 8, Stamp: time.Now().Unix()}
+	err = s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		touched, _, err := s.InsertComments(ctx, tx, []spotnet.CommentRef{ref}, []int64{5})
+		if err != nil {
+			return err
+		}
+		ids, _, _ := s.PendingComments(ctx, 0, 10)
+		_ = ids
+		return s.RefreshCommentCounts(ctx, tx, touched)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, _, _ := s.PendingComments(ctx, 0, 10)
+	if len(ids) != 1 {
+		t.Fatalf("pending comments %v", ids)
+	}
+	_ = s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		m, err := s.SetCommentBody(ctx, tx, ids[0], spotnet.Comment{Poster: "Kees", Body: "Prima kwaliteit, bedankt!", Rating: -1})
+		if err != nil {
+			return err
+		}
+		return s.RefreshCommentCounts(ctx, tx, map[string]bool{m: true})
+	})
+	bid, _ := s.IDByMessageID(ctx, b.MessageID)
+	bd, _ := s.Get(ctx, bid, 0, 0)
+	if bd.CommentCount != 1 || bd.Rating != 8 {
+		t.Fatalf("counts %d %.1f", bd.CommentCount, bd.Rating)
+	}
+	r, _ = s.List(ctx, ListParams{Query: "kwaliteit", Fields: []string{search.FieldComments}})
+	if len(r.Spots) != 1 || r.Spots[0].Snippet == nil || r.Spots[0].Snippet.Field != search.FieldComments {
+		t.Fatalf("comment search %v", titles(r))
+	}
+
+	// Moderation removes the spot and keeps it out on a later import.
+	_ = s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := s.ApplyModeration(ctx, tx, []ModerationCmd{{Target: b.MessageID, Stamp: time.Now().Unix()}})
+		return err
+	})
+	if _, err := s.IDByMessageID(ctx, b.MessageID); err != ErrNotFound {
+		t.Fatal("disposed spot still there")
+	}
+	_ = s.DB.Tx(ctx, func(tx *sql.Tx) error {
+		n, err := s.InsertHeaders(ctx, tx, []*spotnet.Header{b}, ImportOptions{ImportAdult: true})
+		if n != 0 {
+			t.Error("disposed spot re-imported")
+		}
+		return err
+	})
+	if err := s.DB.IntegrityCheck(ctx); err != nil {
+		t.Fatal(err)
+	}
+}

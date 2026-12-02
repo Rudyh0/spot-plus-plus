@@ -296,3 +296,7 @@ CREATE TABLE cache_files (
   PRIMARY KEY (spot_id, kind)
 ) WITHOUT ROWID;
 CREATE INDEX cache_files_lru ON cache_files(kind, last_used);
+
+-- Vocabulary of the word index, for spelling suggestions (only shown when a
+-- search has no results).
+CREATE VIRTUAL TABLE spots_vocab USING fts5vocab(spots_words, 'row');
