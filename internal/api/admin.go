@@ -50,6 +50,7 @@ type settingsPatch struct {
 	ImageCacheMB   *int              `json:"image_cache_mb"`
 	ClientType     *string           `json:"client_type"`
 	ClientURL      *string           `json:"client_url"`
+	ClientWebURL   *string           `json:"client_web_url"`
 	ClientUsername *string           `json:"client_username"`
 	ClientCats     map[string]string `json:"client_categories"`
 	Polling        *bool             `json:"progress_polling"`
@@ -194,6 +195,16 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 				}
 			}
 			s.Client.URL = v
+		}
+		if p.ClientWebURL != nil {
+			v := strings.TrimSpace(*p.ClientWebURL)
+			if v != "" {
+				u, err := url.Parse(v)
+				if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+					return badSetting("client_web_url")
+				}
+			}
+			s.Client.WebURL = v
 		}
 		if p.ClientUsername != nil {
 			s.Client.Username = strings.TrimSpace(*p.ClientUsername)

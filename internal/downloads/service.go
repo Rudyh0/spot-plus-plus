@@ -41,7 +41,18 @@ type Service struct {
 
 	mu        sync.Mutex
 	incognito map[int64][]IncognitoJob // per user, memory only
+	misses    map[string]int           // client reference -> polls in a row it was missing
 }
+
+// missedPolls is how many polls in a row an unfinished download must be
+// missing from both the queue and the history before Spot++ treats it as
+// removed in the client. Two polls rule out a job that moves from the queue
+// to the history between the two requests of one poll.
+const missedPolls = 2
+
+// StatusRemoved is sent to the browser for a download that was removed in
+// the client; the entry itself is deleted.
+const StatusRemoved = "removed"
 
 // IncognitoJob is what Spot++ remembers of an incognito download: no title,
 // no spot, only the client's reference and status, in memory.
@@ -288,14 +299,24 @@ func (s *Service) poll(ctx context.Context) {
 		}
 		st, ok := states[d.ClientRef]
 		if !ok {
-			// Not in the queue or the recent history: removed in the client,
-			// or older than the history page. Leave it as it was, but stop
-			// waiting for it after a week.
-			if now-d.CreatedAt > 7*86400 {
-				_ = s.Store.UpdateDownload(ctx, d.ID, StatusFailed, d.Progress, "not found in the download client", now)
+			// Not in the queue or the history: removed in the client. After
+			// a second poll in a row it disappears from Spot++ as well.
+			if !s.missed(typ + ":" + d.ClientRef) {
+				continue
+			}
+			if err := s.Store.DeleteDownload(ctx, d.UserID, d.ID); err != nil {
+				continue
+			}
+			if s.Log != nil {
+				s.Log.Info("download removed in the client", "id", d.ID)
+			}
+			if s.Publish != nil {
+				d.Status = StatusRemoved
+				s.Publish(d.UserID, d)
 			}
 			continue
 		}
+		s.found(typ + ":" + d.ClientRef)
 		if st.Status == d.Status && st.Progress == d.Progress && st.Error == d.Error {
 			continue
 		}
@@ -314,12 +335,46 @@ func (s *Service) poll(ctx context.Context) {
 	}
 	s.mu.Lock()
 	for uid, list := range s.incognito {
-		for i, j := range list {
-			if st, ok := states[j.Ref]; ok && j.Client == typ {
-				list[i].Status, list[i].Progress = st.Status, st.Progress
+		keep := list[:0]
+		for _, j := range list {
+			if j.Client == typ && j.Status != StatusCompleted && j.Status != StatusFailed {
+				if st, ok := states[j.Ref]; ok {
+					delete(s.misses, "incognito:"+j.Ref)
+					j.Status, j.Progress = st.Status, st.Progress
+				} else if s.missedLocked("incognito:" + j.Ref) {
+					continue // removed in the client
+				}
 			}
+			keep = append(keep, j)
 		}
-		s.incognito[uid] = list
+		s.incognito[uid] = keep
 	}
+	s.mu.Unlock()
+}
+
+// missed counts a poll in which a download was missing and reports whether
+// it has now been missing long enough to count as removed.
+func (s *Service) missed(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.missedLocked(key)
+}
+
+func (s *Service) missedLocked(key string) bool {
+	if s.misses == nil {
+		s.misses = map[string]int{}
+	}
+	s.misses[key]++
+	if s.misses[key] >= missedPolls {
+		delete(s.misses, key)
+		return true
+	}
+	return false
+}
+
+// found forgets earlier misses of a download.
+func (s *Service) found(key string) {
+	s.mu.Lock()
+	delete(s.misses, key)
 	s.mu.Unlock()
 }

@@ -44,6 +44,7 @@ export interface Bootstrap {
   csrf?: string
   client?: 'none' | 'sabnzbd' | 'nzbget'
   client_categories?: string[]
+  client_web_url?: string
 }
 
 export interface Option {
@@ -122,7 +123,7 @@ export interface Download {
   name: string
   client: string
   category: string
-  status: 'queued' | 'downloading' | 'postprocessing' | 'completed' | 'failed' | 'sent'
+  status: 'queued' | 'downloading' | 'postprocessing' | 'completed' | 'failed' | 'sent' | 'removed' // removed: only in a live update, the entry is gone
   progress: number
   has_progress: boolean
   size: number

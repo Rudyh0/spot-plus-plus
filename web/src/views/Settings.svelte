@@ -96,13 +96,13 @@
   }
 
   // Client.
-  let cl = $state({ url: '', username: '', secret: '' })
+  let cl = $state({ url: '', web: '', username: '', secret: '' })
   let clTest = $state<any>(null)
   $effect(() => {
-    if (S) cl = { url: S.client.url, username: S.client.username, secret: '' }
+    if (S) cl = { url: S.client.url, web: S.client.web_url || '', username: S.client.username, secret: '' }
   })
   async function saveClient() {
-    await patch({ client_type: S.client.type, client_url: cl.url.trim(), client_username: cl.username.trim(), progress_polling: S.progress_polling, client_categories: S.client.categories })
+    await patch({ client_type: S.client.type, client_url: cl.url.trim(), client_web_url: cl.web.trim(), client_username: cl.username.trim(), progress_polling: S.progress_polling, client_categories: S.client.categories })
     if (cl.secret) await setSecret(S.client.type === 'sabnzbd' ? 'client.apikey' : 'client.password', cl.secret)
     cl.secret = ''
   }
@@ -268,6 +268,7 @@
         <div class="setrow">{@render row(t('settings.client.type'), '')}<div class="ctl"><div class="seg">{#each [['sabnzbd', 'SABnzbd'], ['nzbget', 'NZBGet'], ['none', t('common.none')]] as [k, l] (k)}<button aria-pressed={S.client.type === k} onclick={() => { S.client.type = k; clTest = null }}>{l}</button>{/each}</div></div></div>
         {#if S.client.type !== 'none'}
           <div class="setrow">{@render row(t('setup.s7.url'), t('setup.s7.url_hint'))}<div class="ctl"><input class="input" bind:value={cl.url} style="width:240px" /></div></div>
+          <div class="setrow">{@render row(t('settings.client.web_url'), t('settings.client.web_url_d'))}<div class="ctl"><input class="input" bind:value={cl.web} placeholder={cl.url} style="width:240px" /></div></div>
           {#if S.client.type === 'nzbget'}<div class="setrow">{@render row(t('login.username'), '')}<div class="ctl"><input class="input" bind:value={cl.username} style="width:240px" autocomplete="off" /></div></div>{/if}
           <div class="setrow">{@render row(S.client.type === 'sabnzbd' ? t('setup.s7.apikey') : t('login.password'), t('settings.secret_hint'))}<div class="ctl"><input class="input mono" type="password" bind:value={cl.secret} style="width:240px" autocomplete="off" placeholder={secrets['client.apikey'] || secrets['client.password'] ? t('common.stored') : t('common.not_set')} /></div></div>
           <div class="setrow">{@render row(t('settings.client.polling'), t('settings.client.polling_d'))}<div class="ctl"><label class="switch"><input type="checkbox" bind:checked={S.progress_polling} /><span class="tr"></span></label></div></div>

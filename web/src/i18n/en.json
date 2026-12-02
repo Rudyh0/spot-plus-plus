@@ -174,7 +174,7 @@
     "backfill": "Filling in older spots", "backfill_running": "Running · {percent}%", "backfill_done": "Done", "backfill_paused": "Paused",
     "manage": "Manage", "all": "All", "no_downloads": "No active downloads", "continue": "Continue browsing"
   },
-  "downloads": {
+  "downloads": { "open_client": "Open {client}",
     "intro": "Everything you sent to {client}. Progress comes from the {client} API.", "intro_none": "NZBs you saved.",
     "clear": "Clear history", "clear_title": "Clear download history?", "clear_text": "Completed and failed items are removed from Spot++. Running downloads stay and continue in your download client.",
     "cleared": "History cleared · active downloads kept", "tabs": { "all": "All", "active": "Active", "completed": "Completed", "failed": "Failed" },
@@ -251,6 +251,7 @@
       "title": "Download client", "type": "Client", "polling": "Show progress",
       "polling_d": "Read the queue every 2 seconds while someone looks at Downloads, otherwise once a minute",
       "mapping": "Categories", "mapping_d": "Spot category → category in your client", "no_category": "Client default",
+      "web_url": "Address in your browser", "web_url_d": "Where \"open\" goes when it differs from the address above (for example a Docker-internal name). Empty = the address above.",
       "mapping_hint": "Test the connection to choose from your client's categories."
     },
     "images": {

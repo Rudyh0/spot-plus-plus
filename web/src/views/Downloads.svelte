@@ -31,7 +31,12 @@
       if (type !== 'download' || !list) return
       const d = data as Download
       const i = list.findIndex((x) => x.id === d.id)
-      if (i >= 0) list[i] = d
+      if (i < 0) return
+      if (d.status === 'removed') {
+        // Removed in the download client: gone here as well.
+        list.splice(i, 1)
+        void refreshBadges()
+      } else list[i] = d
     })
     const iv = setInterval(async () => {
       try {
@@ -76,7 +81,10 @@
 </script>
 
 <div class="phead"><div class="stack"><h1 class="h1">{t('nav.downloads')}</h1><p class="sub">{client && client !== 'none' ? t('downloads.intro', { client: client === 'nzbget' ? 'NZBGet' : 'SABnzbd' }) : t('downloads.intro_none')}</p></div>
-  {#if list?.length}<button class="btn btn-ghost" onclick={clearAll}><Icon name="trash" size={16} />{t('downloads.clear')}</button>{/if}</div>
+  <div class="row-flex" style="gap:8px">
+    {#if app.boot?.client_web_url}<a class="btn" href={app.boot.client_web_url} target="_blank" rel="noopener noreferrer"><Icon name="ext" size={16} />{t('downloads.open_client', { client: client === 'nzbget' ? 'NZBGet' : 'SABnzbd' })}</a>{/if}
+    {#if list?.length}<button class="btn btn-ghost" onclick={clearAll}><Icon name="trash" size={16} />{t('downloads.clear')}</button>{/if}
+  </div></div>
 <div class="spread" style="margin-bottom:14px">
   <div class="seg" role="group">{#each [['all', t('downloads.tabs.all')], ['active', t('downloads.tabs.active')], ['completed', t('downloads.tabs.completed')], ['failed', t('downloads.tabs.failed')]] as [v, l] (v)}<button aria-pressed={tab === v} onclick={() => (tab = v as typeof tab)}>{l}</button>{/each}</div>
   <span class="hint">{t('downloads.no_incognito')}</span>

@@ -33,8 +33,11 @@ type Groups struct {
 
 // Client is the download client.
 type Client struct {
-	Type       string            `json:"type"` // sabnzbd | nzbget | none
-	URL        string            `json:"url"`
+	Type string `json:"type"` // sabnzbd | nzbget | none
+	URL  string `json:"url"`
+	// WebURL is where browsers open the client's own web interface, when
+	// that differs from URL (for example a Docker-internal name).
+	WebURL     string            `json:"web_url"`
 	Username   string            `json:"username"`
 	Categories map[string]string `json:"categories"` // Spot++ type key → client category
 }

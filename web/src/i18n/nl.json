@@ -174,7 +174,7 @@
     "backfill": "Oudere spots aanvullen", "backfill_running": "Bezig · {percent}%", "backfill_done": "Klaar", "backfill_paused": "Gepauzeerd",
     "manage": "Beheren", "all": "Alles", "no_downloads": "Geen actieve downloads", "continue": "Verder kijken"
   },
-  "downloads": {
+  "downloads": { "open_client": "{client} openen",
     "intro": "Alles wat je naar {client} hebt gestuurd. De voortgang komt uit de {client}-API.", "intro_none": "NZB's die je hebt opgeslagen.",
     "clear": "Geschiedenis wissen", "clear_title": "Downloadgeschiedenis wissen?", "clear_text": "Afgeronde en mislukte items verdwijnen uit Spot++. Lopende downloads blijven staan en gaan in je downloadclient gewoon door.",
     "cleared": "Geschiedenis gewist · actieve downloads behouden", "tabs": { "all": "Alles", "active": "Actief", "completed": "Voltooid", "failed": "Mislukt" },
@@ -251,6 +251,7 @@
       "title": "Downloadclient", "type": "Client", "polling": "Voortgang tonen",
       "polling_d": "Elke 2 seconden de wachtrij uitlezen zolang iemand Downloads bekijkt, anders eens per minuut",
       "mapping": "Categorieën", "mapping_d": "Spotcategorie → categorie in je client", "no_category": "Standaard van de client",
+      "web_url": "Adres in je browser", "web_url_d": "Waar \"openen\" naartoe gaat, als dat anders is dan het adres hierboven (bijvoorbeeld een interne Docker-naam). Leeg = het adres hierboven.",
       "mapping_hint": "Test de verbinding om uit de categorieën van je client te kiezen."
     },
     "images": {
