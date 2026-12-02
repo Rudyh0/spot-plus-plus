@@ -19,6 +19,8 @@
   let error = $state<unknown>(null)
   let tab = $state<'desc' | 'cmt' | 'files' | 'tech'>('desc')
   let revealed = $state(false)
+  // How Radarr and Sonarr see the spot only matters when one is linked.
+  const arrLinked = $derived(!!(app.boot?.arr?.radarr || app.boot?.arr?.sonarr))
 
   $effect(() => {
     get<{ spot: SpotDetail; more_by_poster: Spot[]; groups: typeof groups; arr?: string }>(`/spots/${id}`)
@@ -145,7 +147,7 @@
           <a class="icon-btn" href={next ? '/spot/' + next.id : undefined} aria-disabled={!next} style={next ? '' : 'opacity:.35'} aria-label={t('spot.next')}><Icon name="chevR" /></a></div>
       {/if}
     </div>
-    <div class="dhero">
+    <div class="dhero" class:noside={!arrLinked}>
       <Thumb {spot} size="full" class="poster" reveal={revealed} onclick={spot.has_image || blurred ? () => { if (blurred && !revealed) revealed = true; else if (spot && spot.has_image) ui.lightbox = { id: spot.id, title: spot.title } } : undefined} title={blurred && !revealed ? t('spot.reveal') : spot.has_image ? t('spot.enlarge') : ''} />
       <div class="stack g16">
         <div class="stack g8"><span class="sub">{lang(app.catalog!.categories[spot.category])} › {typeOf(spot)}{genres(spot).length ? ' › ' + genres(spot).join(', ') : ''}</span><h1 class="dtitle">{spot.title}</h1>{#if spot.tag}<p class="sub" style="font-size:15px">{spot.tag}</p>{/if}</div>
@@ -183,6 +185,7 @@
           {#if can('comment')}<button class="btn btn-ghost" onclick={() => (ui.dialog = { kind: 'report', spot: spot! })}><Icon name="flag" size={16} />{t('report.button')}</button>{/if}
         </div>
       </div>
+      {#if arrLinked}
       <aside class="side card pad stack g12">
         <div class="spread"><p class="h3">{t('spot.arr_title')}</p><span class="pill {recognized ? 'pill-ok' : ''}">{recognized ? t('spot.recognized') : t('spot.name_only')}</span></div>
         <dl class="kv" style="grid-template-columns:110px minmax(0,1fr);font-size:13px">
@@ -197,6 +200,7 @@
         </dl>
         <p class="hint">{t('spot.arr_hint')}</p>
       </aside>
+      {/if}
     </div>
     <div class="tabs" role="tablist">
       {#each [['desc', t('spot.tab_desc'), null], ['cmt', t('spot.tab_comments'), spot.comments], ['files', t('spot.tab_files'), nzbFiles], ['tech', t('spot.tab_tech'), null]] as [k, l, c] (k)}

@@ -36,12 +36,12 @@ func (a *API) bootstrap(w http.ResponseWriter, r *http.Request) error {
 		out["user"] = userJSON{u, u.Can(auth.PermAdmin)}
 		out["csrf"] = sessionFrom(r).CSRF
 		out["client"] = app.Client.Type
-		// Whether downloads of films and series can also go to Radarr/Sonarr.
-		if u.Can(auth.PermDownload) {
-			out["arr"] = map[string]bool{
-				"radarr": app.Radarr.Enabled && app.Radarr.URL != "",
-				"sonarr": app.Sonarr.Enabled && app.Sonarr.URL != "",
-			}
+		// Which of Radarr and Sonarr are linked: downloads of films and
+		// series can also go there, and only then does the spot page show
+		// how those apps see a spot.
+		out["arr"] = map[string]bool{
+			"radarr": app.Radarr.Enabled && app.Radarr.URL != "",
+			"sonarr": app.Sonarr.Enabled && app.Sonarr.URL != "",
 		}
 		// Where the client's own web interface opens (Downloads page).
 		if u.Can(auth.PermDownload) && app.Client.Type != "" && app.Client.Type != "none" {

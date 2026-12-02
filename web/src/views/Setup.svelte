@@ -9,8 +9,12 @@
   import type { User } from '../lib/types'
 
   let { step }: { step: number } = $props()
-  const st = $derived(Math.min(Math.max(1, step || 1), 9))
-  const STEPS = 9
+  // Step order. 'arr' (Radarr & Sonarr) comes after the download client;
+  // the other steps keep their own text keys.
+  const ORDER = ['1', '2', '3', '4', '5', '6', '7', 'arr', '8', '9']
+  const STEPS = ORDER.length
+  const st = $derived(Math.min(Math.max(1, step || 1), STEPS))
+  const K = $derived(ORDER[st - 1])
   const loggedIn = $derived(!!app.user?.admin)
 
   // Form state, filled from the stored settings once the admin exists.
@@ -22,6 +26,43 @@
     client: 'none', curl: '', cuser: '', csecret: '', csecretSet: false, cats: {} as Record<string, string>,
     every: 15, publicUrl: '', cacheMB: 10240, retention: 0,
   })
+
+  // Radarr and Sonarr (step 'arr').
+  type ArrTest = { ok: boolean; version?: string; profiles?: { id: number; name: string }[]; root_folders?: string[]; category?: string; error_code?: string; error?: string }
+  const ARRS = ['radarr', 'sonarr'] as const
+  const arrName = (k: string) => (k === 'radarr' ? 'Radarr' : 'Sonarr')
+  const A = $state({
+    radarr: { url: '', key: '', keySet: false, profile: 0, root: '', category: '', monitor: 'movie', enabled: false },
+    sonarr: { url: '', key: '', keySet: false, profile: 0, root: '', category: '', monitor: 'future', enabled: false },
+  })
+  const arrTest = $state<Record<string, ArrTest | null>>({ radarr: null, sonarr: null })
+  let arrBusy = $state('')
+  async function testArr(k: 'radarr' | 'sonarr') {
+    arrBusy = k
+    arrTest[k] = null
+    const f = A[k]
+    try {
+      const r = await post<ArrTest>('/admin/test/arr', { app: k, url: f.url.trim(), api_key: f.key.trim() || (f.keySet ? undefined : '') })
+      arrTest[k] = r
+      if (r.ok) {
+        if (!r.profiles?.some((p) => p.id === f.profile)) f.profile = r.profiles?.[0]?.id || 0
+        if (!f.root || !r.root_folders?.includes(f.root)) f.root = r.root_folders?.[0] || ''
+        if (!f.category && r.category) f.category = r.category
+      }
+    } catch (e) {
+      arrTest[k] = { ok: false, error: errText(e) }
+    } finally {
+      arrBusy = ''
+    }
+  }
+  const arrUsed = $derived(ARRS.some((k) => A[k].url.trim()))
+  function skipArr() {
+    for (const k of ARRS) {
+      A[k].url = ''
+      arrTest[k] = null
+    }
+    void next()
+  }
   let loaded = $state(false)
   let err = $state('')
   let busy = $state(false)
@@ -40,6 +81,10 @@
       client: s.client.type || 'none', curl: s.client.url, cuser: s.client.username, csecretSet: r.secrets['client.apikey'] || r.secrets['client.password'], cats: s.client.categories || {},
       every: s.retrieve_every, publicUrl: s.public_url, cacheMB: s.image_cache_mb, retention: s.retention_days,
     })
+    for (const k of ARRS) {
+      const a = s[k] || {}
+      Object.assign(A[k], { url: a.url || '', keySet: !!r.secrets[k + '.apikey'], profile: a.quality_profile || 0, root: a.root_folder || '', category: a.category || '', monitor: a.monitor || A[k].monitor, enabled: !!a.enabled })
+    }
     if (!W.publicUrl) W.publicUrl = location.origin
     loaded = true
   }
@@ -50,7 +95,7 @@
   // Storage checks (step 3).
   let sys = $state<any>(null)
   $effect(() => {
-    if (st === 3 && loggedIn && !sys) get('/admin/system').then((r) => (sys = r)).catch((e) => (err = errText(e)))
+    if (K === '3' && loggedIn && !sys) get('/admin/system').then((r) => (sys = r)).catch((e) => (err = errText(e)))
   })
 
   // Server test (step 4).
@@ -108,8 +153,8 @@
     err = ''
     busy = true
     try {
-      switch (st) {
-        case 2: {
+      switch (K) {
+        case '2': {
           if (loggedIn) break
           if (W.pw.length < 12) throw { message: t('errors.weak_password', { min: 12 }) }
           if (W.pw !== W.pw2) throw { message: t('setup.admin.mismatch') }
@@ -121,7 +166,7 @@
           W.pw = W.pw2 = ''
           break
         }
-        case 4: {
+        case '4': {
           if (!srvTest?.ok) throw { message: t('setup.server.test_first') }
           await put('/admin/settings', { nntp: { host: W.host.trim(), port: +W.port, tls: W.tls, username: W.nuser.trim() }, post_separate: W.postSep, post: { host: W.phost.trim(), port: +W.pport || 563, tls: W.ptls, username: W.puser.trim() } })
           if (W.npw) await put('/admin/secrets', { name: 'nntp.password', value: W.npw })
@@ -129,21 +174,38 @@
           W.npwSet = W.npwSet || !!W.npw
           break
         }
-        case 5:
+        case '5':
           await put('/admin/settings', { conn_initial: +W.init, conn_maint: +W.maint })
           break
-        case 6:
+        case '6':
           await put('/admin/settings', { range_months: +W.range, backfill: W.backfill, fetch_comments: W.comments, fetch_reports: W.reports, import_adult: W.adult })
           break
-        case 7: {
+        case '7': {
           await put('/admin/settings', { client_type: W.client, client_url: W.client === 'none' ? '' : W.curl.trim(), client_username: W.cuser.trim(), client_categories: W.cats })
           if (W.client !== 'none' && W.csecret) await put('/admin/secrets', { name: W.client === 'sabnzbd' ? 'client.apikey' : 'client.password', value: W.csecret })
           break
         }
-        case 8:
+        case 'arr': {
+          // Link every app whose address is filled in; it must have passed the test.
+          for (const k of ARRS) {
+            const f = A[k]
+            if (!f.url.trim()) {
+              if (f.enabled) await put('/admin/settings', { [k]: { enabled: false, url: '', quality_profile: f.profile, root_folder: f.root, category: f.category, monitor: f.monitor } })
+              f.enabled = false
+              continue
+            }
+            if (!arrTest[k]?.ok) throw { message: t('setup.sarr.test_first', { app: arrName(k) }) }
+            if (f.key.trim()) await put('/admin/secrets', { name: k + '.apikey', value: f.key.trim() })
+            await put('/admin/settings', { [k]: { enabled: true, url: f.url.trim(), quality_profile: f.profile, root_folder: f.root, category: f.category.trim(), monitor: f.monitor } })
+            f.enabled = true
+            f.keySet = f.keySet || !!f.key.trim()
+          }
+          break
+        }
+        case '8':
           await put('/admin/settings', { retrieve_every: +W.every, public_url: W.publicUrl.trim(), image_cache_mb: +W.cacheMB, retention_days: +W.retention, language: i18n.lang })
           break
-        case 9: {
+        case '9': {
           await post('/retrieve/initial', { restart: false })
           if (app.boot) app.boot.setup_stage = 'retrieving'
           navigate('/first-retrieve')
@@ -158,7 +220,7 @@
     }
   }
 
-  const steps = $derived(Array.from({ length: STEPS }, (_, i) => t('setup.steps.' + (i + 1))))
+  const steps = $derived(ORDER.map((k) => t('setup.steps.' + k)))
   const typeKeys = ['0z0', '0z1', '0z2', '0z3', '0z4', '1z0', '1z1', '1z2', '1z3', '2', '3']
   const ranges = [3, 6, 12, 24, 0]
   const srvErr = (code: string) => (has('setup.server.errors.' + code) ? t('setup.server.errors.' + code) : t('setup.server.errors.connect'))
@@ -182,9 +244,9 @@
   </aside>
   <main class="wmain"><div class="wstep">
     <div class="wmob"><div class="spread"><span class="row-flex" style="gap:8px"><Logo size={26} /><b style="font-weight:600">Spot<span style="color:var(--accent)">++</span></b></span><span class="hint">{steps[st - 1]}</span></div><div class="bar" style="height:4px"><span style="width:{(st / STEPS) * 100}%"></span></div></div>
-    <div class="stack g8"><p class="eyebrow">{t('setup.step_of', { n: st, total: STEPS })}</p><h1>{t('setup.s' + st + '.title')}</h1><p class="body">{t('setup.s' + st + '.text')}</p></div>
+    <div class="stack g8"><p class="eyebrow">{t('setup.step_of', { n: st, total: STEPS })}</p><h1>{t('setup.s' + K + '.title')}</h1><p class="body">{t('setup.s' + K + '.text')}</p></div>
 
-    {#if st === 1}
+    {#if K === '1'}
       <div class="field"><span class="flabel">{t('setup.s1.language')}</span><div class="seg" role="group">
         <button aria-pressed={i18n.lang === 'nl'} onclick={() => (i18n.lang = 'nl')}>Nederlands</button>
         <button aria-pressed={i18n.lang === 'en'} onclick={() => (i18n.lang = 'en')}>English</button>
@@ -194,7 +256,7 @@
           <div><span class="muted"><Icon name={icon} size={20} /></span><div><p class="t">{t('setup.s1.' + k + '_t')}</p><p class="d">{t('setup.s1.' + k + '_d')}</p></div><span></span></div>
         {/each}
       </div></div>
-    {:else if st === 2}
+    {:else if K === '2'}
       {#if loggedIn}
         <div class="callout acc"><Icon name="check" size={18} sw={2.2} /><span>{t('setup.s2.done', { name: app.user?.username || '' })}</span></div>
       {:else}
@@ -207,7 +269,7 @@
           <div class="field"><label for="wp2">{t('password.repeat')}</label><input class="input" id="wp2" type="password" bind:value={W.pw2} autocomplete="new-password" style="height:44px" /></div>
         </div>
       {/if}
-    {:else if st === 3}
+    {:else if K === '3'}
       {#if !sys}<div class="callout"><span class="dot run" style="margin-top:6px"></span><span>{t('setup.s3.checking')}</span></div>
       {:else}
         <div class="card"><div class="checklist" style="padding:0 16px">
@@ -234,7 +296,7 @@ secrets:
     file: ./spotpp_master_key   # openssl rand -base64 32`}</div>
             <p class="hint">{t('setup.s3.key_how_hint')}</p></div></details>
       {/if}
-    {:else if st === 4}
+    {:else if K === '4'}
       <div class="stack g16">
         <div class="grid2" style="grid-template-columns:minmax(0,1fr) 120px"><div class="field"><label for="nh">{t('setup.s4.host')}</label><input class="input" id="nh" bind:value={W.host} placeholder="news.provider.nl" autocomplete="off" /></div>
           <div class="field"><label for="np">{t('setup.s4.port')}</label><input class="input" id="np" type="number" bind:value={W.port} /></div></div>
@@ -262,7 +324,7 @@ secrets:
           </div>
         {/if}
       </div>
-    {:else if st === 5}
+    {:else if K === '5'}
       <div class="grid2">
         {#each [['init', 'initial', 'accent'], ['maint', 'maint', '']] as [k, name, pill] (k)}
           <div class="card pad stack g12"><div class="spread"><p class="h3">{t('setup.s5.' + name)}</p><span class="pill {pill ? 'pill-accent' : ''}">{t('setup.s5.' + name + '_pill')}</span></div><p class="hint">{t('setup.s5.' + name + '_hint')}</p>
@@ -274,7 +336,7 @@ secrets:
         {/each}
       </div>
       <div class="callout"><Icon name="info" size={18} /><span style="font-size:13.5px">{t('setup.s5.note')}</span></div>
-    {:else if st === 6}
+    {:else if K === '6'}
       <div class="field"><span class="flabel">{t('setup.s6.start')}</span>
         <div class="g5">{#each ranges as r (r)}<button class="optcard" aria-pressed={W.range === r} onclick={() => (W.range = r)}><span class="t">{t('setup.s6.range.' + r)}</span><span class="d">{r ? t('setup.s6.from', { date: new Date(Date.now() - r * 30.44 * 864e5).toLocaleDateString(i18n.lang === 'en' ? 'en-GB' : 'nl-NL', { month: 'short', year: 'numeric' }) }) : t('setup.s6.retention')}</span></button>{/each}</div>
         <span class="hint">{t('setup.s6.counts_hint')}</span></div>
@@ -286,7 +348,7 @@ secrets:
         <label class="switch" style="align-items:flex-start"><input type="checkbox" bind:checked={W.adult} /><span class="tr" style="margin-top:2px"></span><span>{t('setup.s6.adult')}<span class="hint" style="display:block">{t('setup.s6.adult_hint')}</span></span></label>
       </div></div>
       <p class="hint">{t('setup.s6.images_hint')}</p>
-    {:else if st === 7}
+    {:else if K === '7'}
       <div class="grid3">
         {#each [['sabnzbd', 'SABnzbd'], ['nzbget', 'NZBGet'], ['none', t('setup.s7.later')]] as [k, l] (k)}
           <button class="optcard" aria-pressed={W.client === k} onclick={() => { W.client = k; clTest = null; if (!W.curl && k !== 'none') W.curl = k === 'sabnzbd' ? 'http://sabnzbd:8080' : 'http://nzbget:6789' }}><span class="t">{l}</span><span class="d">{t('setup.s7.' + k + '_d')}</span></button>
@@ -312,7 +374,34 @@ secrets:
           {/if}
         </div>
       {/if}
-    {:else if st === 8}
+    {:else if K === 'arr'}
+      {#if W.client === 'none'}
+        <div class="callout"><Icon name="info" size={18} /><span>{t('setup.sarr.no_client')}</span></div>
+      {:else}
+        {#each ARRS as k (k)}
+          {@const f = A[k]}
+          {@const r = arrTest[k]}
+          <section class="card"><div class="chead"><h2 class="h3">{arrName(k)}</h2><span class="hint">{t(k === 'radarr' ? 'arrlink.radarr_d' : 'arrlink.sonarr_d')}</span></div>
+            <div class="pad stack g16">
+              <div class="grid2"><div class="field"><label for="au-{k}">{t('arrlink.url')}</label><input class="input mono" id="au-{k}" bind:value={f.url} oninput={() => (arrTest[k] = null)} placeholder={k === 'radarr' ? 'http://radarr:7878' : 'http://sonarr:8989'} autocomplete="off" /></div>
+                <div class="field"><label for="ak-{k}">{t('setup.s7.apikey')}</label><input class="input mono" id="ak-{k}" type="password" bind:value={f.key} oninput={() => (arrTest[k] = null)} autocomplete="off" placeholder={f.keySet ? t('common.stored') : t('setup.sarr.key_where')} /></div></div>
+              <div class="row-flex"><button class="btn" onclick={() => testArr(k)} disabled={!!arrBusy || !f.url.trim()}><Icon name="plug" size={16} />{t('setup.s4.test')}</button></div>
+              {#if arrBusy === k}<div class="callout"><span class="dot run" style="margin-top:6px"></span><span>{t('setup.s4.connecting', { host: f.url })}</span></div>
+              {:else if r && !r.ok}<div class="callout bad" role="alert"><Icon name="alert" size={18} /><span>{has('errors.' + r.error_code) ? t('errors.' + r.error_code, { app: arrName(k) }) : ''} <span class="mono" style="font-size:12.5px">{r.error}</span></span></div>
+              {:else if r?.ok}
+                <div class="callout acc"><Icon name="check" size={18} sw={2.2} /><span>{t('arrlink.connected', { app: arrName(k), version: r.version || '' })}{r.category ? '' : ' · ' + t('arrlink.no_client_category', { app: arrName(k) })}</span></div>
+                <div class="grid2">
+                  <div class="field"><label for="ap-{k}">{t('arrlink.profile')}</label><select class="input" id="ap-{k}" bind:value={f.profile}>{#each r.profiles || [] as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></div>
+                  <div class="field"><label for="ar-{k}">{t('arrlink.root')}</label><select class="input mono" id="ar-{k}" bind:value={f.root}>{#each r.root_folders || [] as p (p)}<option value={p}>{p}</option>{/each}</select></div>
+                  <div class="field"><label for="am-{k}">{t('arrlink.monitor')}</label><select class="input" id="am-{k}" bind:value={f.monitor}>{#each k === 'radarr' ? ['movie', 'none'] : ['future', 'all', 'none'] as m (m)}<option value={m}>{t('arrlink.monitors.' + m)}</option>{/each}</select></div>
+                  <div class="field"><label for="ac-{k}">{t('arrlink.category')}</label><input class="input mono" id="ac-{k}" bind:value={f.category} placeholder={t('settings.client.no_category')} autocomplete="off" /></div>
+                </div>
+              {/if}
+            </div></section>
+        {/each}
+        <div class="callout"><Icon name="info" size={18} /><span style="font-size:13.5px">{t('setup.sarr.note')}</span></div>
+      {/if}
+    {:else if K === '8'}
       <div class="card"><div class="sect">
         <div class="setrow"><div><p class="t">{t('setup.s8.timezone')}</p><p class="d">{t('setup.s8.timezone_d')}</p></div><div class="ctl"><span class="mono">{Intl.DateTimeFormat().resolvedOptions().timeZone}</span></div></div>
         <div class="setrow"><div><p class="t">{t('setup.s8.every')}</p><p class="d">{t('setup.s8.every_d')}</p></div><div class="ctl"><select class="input" style="width:220px" bind:value={W.every}>{#each [5, 15, 30, 60, 0] as v (v)}<option value={v}>{t('settings.every.' + v)}</option>{/each}</select></div></div>
@@ -320,7 +409,7 @@ secrets:
         <div class="setrow"><div><p class="t">{t('setup.s8.cache')}</p><p class="d">{t('setup.s8.cache_d')}</p></div><div class="ctl"><select class="input" style="width:220px" bind:value={W.cacheMB}>{#each [2048, 10240, 25600, 0] as v (v)}<option value={v}>{v ? size(v * 1048576) : t('settings.unlimited')}</option>{/each}</select></div></div>
         <div class="setrow"><div><p class="t">{t('setup.s8.retention')}</p><p class="d">{t('setup.s8.retention_d')}</p></div><div class="ctl"><select class="input" style="width:220px" bind:value={W.retention}>{#each [0, 730, 365, 180] as v (v)}<option value={v}>{t('settings.retention.' + v)}</option>{/each}</select></div></div>
       </div></div>
-    {:else if st === 9}
+    {:else if K === '9'}
       <div class="card"><dl class="kv" style="padding:4px 20px">
         <dt>{t('setup.s9.admin')}</dt><dd>{app.user?.username}</dd>
         <dt>{t('setup.s9.storage')}</dt><dd>{t('setup.s9.storage_v')}</dd>
@@ -329,20 +418,22 @@ secrets:
         <dt>{t('setup.s9.period')}</dt><dd>{t('setup.s6.range.' + W.range)}{W.backfill ? t('setup.s9.then_backfill') : ''}</dd>
         <dt>{t('setup.s9.content')}</dt><dd>{[t('setup.s9.full'), W.comments && t('setup.s9.comments'), W.reports && t('setup.s9.reports'), W.adult && t('setup.s9.adult')].filter(Boolean).join(', ')}</dd>
         <dt>{t('setup.s9.client')}</dt><dd>{W.client === 'none' ? t('setup.s9.no_client') : (W.client === 'sabnzbd' ? 'SABnzbd' : 'NZBGet') + ' · ' + W.curl}</dd>
+        <dt>{t('setup.s9.arr')}</dt><dd>{ARRS.filter((k) => A[k].enabled).map(arrName).join(', ') || t('setup.s9.no_arr')}</dd>
         <dt>{t('setup.s8.every')}</dt><dd>{t('settings.every.' + W.every)}</dd>
       </dl></div>
     {/if}
 
     {#if err}<div class="callout bad" role="alert"><Icon name="alert" size={18} /><span>{err}</span></div>{/if}
     <div class="wfoot">
-      {#if st > 1}<button class="btn btn-ghost" onclick={() => go(st - 1)} disabled={st === 3 && !loggedIn}><Icon name="chevL" size={16} />{t('common.previous')}</button>{:else}<span></span>{/if}
+      {#if st > 1}<button class="btn btn-ghost" onclick={() => go(st - 1)} disabled={K === '3' && !loggedIn}><Icon name="chevL" size={16} />{t('common.previous')}</button>{:else}<span></span>{/if}
       <div class="row-flex">
-        {#if st === 7 && W.client !== 'none'}<button class="btn btn-ghost" onclick={() => { W.client = 'none'; void next() }}>{t('common.skip')}</button>{/if}
-        <button class="btn btn-primary btn-lg" onclick={next} disabled={busy || (st > 2 && !loggedIn) || (st === 3 && !sys)}>
-          {#if st === 9}<Icon name="play" size={16} />{t('setup.s9.start')}{:else}{st === 1 ? t('setup.begin') : st === 7 && W.client === 'none' ? t('common.skip') : t('common.next')}<Icon name="chevR" size={16} />{/if}
+        {#if K === '7' && W.client !== 'none'}<button class="btn btn-ghost" onclick={() => { W.client = 'none'; void next() }}>{t('common.skip')}</button>{/if}
+        {#if K === 'arr' && W.client !== 'none' && arrUsed}<button class="btn btn-ghost" onclick={skipArr}>{t('common.skip')}</button>{/if}
+        <button class="btn btn-primary btn-lg" onclick={next} disabled={busy || (st > 2 && !loggedIn) || (K === '3' && !sys)}>
+          {#if K === '9'}<Icon name="play" size={16} />{t('setup.s9.start')}{:else}{K === '1' ? t('setup.begin') : (K === '7' && W.client === 'none') || (K === 'arr' && !arrUsed) ? t('common.skip') : t('common.next')}<Icon name="chevR" size={16} />{/if}
         </button>
       </div>
     </div>
-    {#if st === 4 && spotsGroup?.ok}<p class="hint">{t('setup.s4.articles', { count: spotsGroup.high - spotsGroup.low + 1, group: spotsGroup.name })}</p>{/if}
+    {#if K === '4' && spotsGroup?.ok}<p class="hint">{t('setup.s4.articles', { count: spotsGroup.high - spotsGroup.low + 1, group: spotsGroup.name })}</p>{/if}
   </div></main>
 </div>

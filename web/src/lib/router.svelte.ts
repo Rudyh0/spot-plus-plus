@@ -19,7 +19,7 @@ const patterns: [string, RegExp, string[]][] = [
   ['arr', /^\/arr$/, []],
   ['help', /^\/help(?:\/([a-z]+))?$/, ['topic']],
   ['login', /^\/login$/, []],
-  ['setup', /^\/setup(?:\/(\d))?$/, ['step']],
+  ['setup', /^\/setup(?:\/(\d{1,2}))?$/, ['step']],
   ['first', /^\/first-retrieve$/, []],
   ['link', /^\/link\/([A-Za-z0-9_-]+)$/, ['token']],
 ]
