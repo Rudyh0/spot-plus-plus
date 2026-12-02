@@ -55,7 +55,7 @@ func filterAdult(u *auth.User, list []store.HistoryItem) []store.HistoryItem {
 	if u.Can(auth.PermAdult) {
 		return list
 	}
-	out := list[:0]
+	out := []store.HistoryItem{}
 	for _, it := range list {
 		if !it.Adult {
 			out = append(out, it)

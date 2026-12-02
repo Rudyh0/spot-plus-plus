@@ -33,7 +33,14 @@
   $effect(() => () => ctl.abort())
   async function load() {
     try {
-      ov = await get<Ov>('/overview', ctl.signal)
+      const r = await get<Ov>('/overview', ctl.signal)
+      // An empty list may arrive as null from older servers; never let
+      // that take the whole page down.
+      r.latest ??= []
+      r.recent ??= []
+      r.downloads ??= []
+      r.api_clients ??= []
+      ov = r
     } catch (e) {
       if ((e as Error).name !== 'AbortError') err = e
     }

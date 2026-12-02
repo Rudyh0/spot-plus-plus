@@ -213,6 +213,20 @@ func TestEndToEndAPI(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+
+	// The overview never sends null for a list (the page used .length on
+	// it): with a download client and no downloads, downloads is [].
+	var ovRaw json.RawMessage
+	if st := c.do("GET", "/api/v1/overview", nil, &ovRaw); st != 200 {
+		t.Fatalf("overview: %d", st)
+	}
+	for _, k := range []string{"latest", "recent", "downloads", "api_clients", "types"} {
+		var ov map[string]json.RawMessage
+		_ = json.Unmarshal(ovRaw, &ov)
+		if v := strings.TrimSpace(string(ov[k])); v == "" || v == "null" {
+			t.Fatalf("overview %s is %q", k, v)
+		}
+	}
 	c.do("GET", "/api/v1/bootstrap", nil, &boot)
 	if boot["setup_complete"] != true {
 		t.Fatal("setup not complete")

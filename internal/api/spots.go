@@ -232,7 +232,7 @@ func (a *API) spotDetail(w http.ResponseWriter, r *http.Request) error {
 		_ = a.Store.MarkViewed(r.Context(), u.ID, d.ID)
 	}
 	more, _ := a.Store.List(r.Context(), store.ListParams{Poster: d.Poster, Limit: 6, Sort: "date", Adult: adultFor(u, d)})
-	var others []*store.Spot
+	others := []*store.Spot{}
 	if more != nil {
 		for _, s := range more.Spots {
 			if s.ID != d.ID && len(others) < 5 {

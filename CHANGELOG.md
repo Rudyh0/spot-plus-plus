@@ -12,6 +12,7 @@ All notable changes to Spot++ are documented here. The format follows
 
 ### Fixed
 
+- The overview stayed empty when a download client was set up but nothing was downloading: the server sent `null` instead of an empty list. Every list in the API is now an empty list when there is nothing, and the overview guards against a missing list.
 - Listing, counting and filtering spots took up to a minute on a real index (2.3 million spots, 20 GB): the description, image, website and NZB references sat in the middle of every row, so reading a later column (report count, Newznab category, has image) read through all of that text. They now live in a table of their own (`spot_texts`); the spots table holds only the small fields. Migration 2 converts an existing database once at start, after a backup; the full-text index is kept and reads its text through a view.
 
 - The retrieve stopped with "short response" on articles that contain a bare line feed followed by a dot inside a line (spam comments on Spotnet). Only CRLF now ends a line, as RFC 3977 requires.

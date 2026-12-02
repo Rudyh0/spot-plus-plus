@@ -154,7 +154,7 @@ func (s *Store) OpenDownloads(ctx context.Context) ([]*Download, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Download
+	out := []*Download{}
 	for rows.Next() {
 		d, err := scanDownload(rows)
 		if err != nil {

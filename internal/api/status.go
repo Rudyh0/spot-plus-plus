@@ -222,7 +222,7 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) error {
 	}
 	types := st.Types
 	if !u.Can(auth.PermAdult) || !prefBool(u, "adult_overview", false) {
-		var keep []store.TypeCount
+		keep := []store.TypeCount{}
 		var hidden int64
 		for _, t := range types {
 			if t.Type == "0z3" {
@@ -257,7 +257,10 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	recent, _ := a.Store.Views(ctx, u.ID, 4, 0)
-	var active []*store.Download
+	if recent == nil {
+		recent = []store.HistoryItem{}
+	}
+	active := []*store.Download{}
 	if u.Can(auth.PermDownload) {
 		all, _ := a.Store.Downloads(ctx, u.ID, 20, 0)
 		for _, d := range all {

@@ -232,7 +232,7 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 			s.SessionDays = *p.SessionDays
 		}
 		if p.TrustedProxies != nil {
-			var out []string
+			out := []string{}
 			for _, x := range p.TrustedProxies {
 				x = strings.TrimSpace(x)
 				if x == "" {
@@ -332,7 +332,7 @@ func (a *API) testServer(w http.ResponseWriter, r *http.Request) error {
 		High int64  `json:"high"`
 		Err  string `json:"error,omitempty"`
 	}
-	var groups []group
+	groups := []group{}
 	if !req.Post {
 		g := a.Settings.Get().Groups
 		for _, x := range []struct{ name, role string }{{g.Spots, "spots"}, {g.Comments, "comments"}, {g.Reports, "reports"}, {g.NZB, "nzb"}} {
