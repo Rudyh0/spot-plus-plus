@@ -84,11 +84,41 @@ export async function toggleFavorite(spot: Spot) {
   }
 }
 
+/** Copy text to the clipboard. The clipboard API only works over HTTPS or
+ * on localhost; Spot++ is often opened over plain HTTP on the local
+ * network, so a selected text area and execCommand('copy') are the
+ * fallback. Both must run inside the click, before anything is awaited. */
 export async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast(t('common.copied'))
-  } catch {
-    toast(t('common.copy_failed'), { kind: 'bad' })
+  let ok = false
+  if (window.isSecureContext && navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(text)
+      ok = true
+    } catch {
+      ok = copyFallback(text)
+    }
+  } else {
+    ok = copyFallback(text)
   }
+  toast(ok ? t('common.copied') : t('common.copy_failed'), ok ? {} : { kind: 'bad' })
+}
+
+function copyFallback(text: string): boolean {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none'
+  const prev = document.activeElement as HTMLElement | null
+  document.body.appendChild(ta)
+  ta.select()
+  ta.setSelectionRange(0, text.length)
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  ta.remove()
+  prev?.focus?.()
+  return ok
 }

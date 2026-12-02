@@ -12,6 +12,7 @@ All notable changes to Spot++ are documented here. The format follows
 
 ### Fixed
 
+- Copy buttons (API key, URL, invitation and reset links) did nothing when Spot++ was opened over plain HTTP on the local network, where browsers do not offer the clipboard API. They now fall back to copying a selected text area.
 - A download removed in SABnzbd or NZBGet stayed in Spot++ (it was only given up after a week). It now disappears once it is missing from both the queue and the history in two polls in a row; incognito downloads too.
 - The "Search in" menu showed oversized check boxes without field names and could fall behind the results: the style of the search field applied to every input in the search bar.
 - The overview stayed empty when a download client was set up but nothing was downloading: the server sent `null` instead of an empty list. Every list in the API is now an empty list when there is nothing, and the overview guards against a missing list.
