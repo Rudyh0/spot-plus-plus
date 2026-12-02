@@ -87,12 +87,18 @@ export function setSession(user: User, csrf: string) {
   applyTheme()
 }
 
+let badgesBusy = false
+
 export async function refreshBadges() {
+  if (badgesBusy) return // one request at a time; the next refresh catches up
+  badgesBusy = true
   try {
     const b = await get<typeof app.badges>('/me/badges')
     app.badges = { types: b.types || {}, favorites: b.favorites || 0, downloads_active: b.downloads_active || 0 }
   } catch {
     /* shown on the next refresh */
+  } finally {
+    badgesBusy = false
   }
 }
 

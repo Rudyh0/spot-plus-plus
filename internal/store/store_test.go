@@ -230,3 +230,55 @@ func TestDescriptionCommentsAndModeration(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStatsServeLastCountsWhileRefreshing(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	seed(t, s, hdr("Een", "p", "t", 0, "z0", "a9", 1, time.Hour), hdr("Twee", "p", "t", 0, "z0", "a9", 1, time.Hour))
+	st, err := s.Stats(ctx) // the first call waits for the counts
+	if err != nil || st.Spots != 2 {
+		t.Fatalf("first counts: %+v %v", st, err)
+	}
+	seed(t, s, hdr("Drie", "p", "t", 0, "z0", "a9", 1, time.Hour))
+	s.InvalidateStats()
+	if st, _ := s.Stats(ctx); st.Spots != 2 {
+		t.Fatalf("outdated counts should be returned at once, got %d", st.Spots)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if st, _ := s.Stats(ctx); st.Spots == 3 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("counts were not refreshed in the background")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestNewCountsUsesDateIndex(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	since := time.Now().Add(-30 * time.Minute).Unix()
+	// Both added now; only the recently posted one counts as new.
+	seed(t, s, hdr("Recent", "p", "t", 0, "z0", "a9", 1, time.Hour), hdr("Oud", "p", "t", 0, "z0", "a9", 1, 72*time.Hour))
+	_, total, err := s.NewCounts(ctx, since)
+	if err != nil || total != 1 {
+		t.Fatalf("new: %d %v", total, err)
+	}
+	var plan string
+	rows, err := s.DB.R.QueryContext(ctx, `EXPLAIN QUERY PLAN SELECT category, subcat_z, count(*) FROM spots INDEXED BY spots_stamp WHERE stamp > ? AND added_at > ? GROUP BY category, subcat_z`, 1, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var a, b, c int
+		var d string
+		_ = rows.Scan(&a, &b, &c, &d)
+		plan += d + "; "
+	}
+	rows.Close()
+	if !strings.Contains(plan, "spots_stamp") {
+		t.Fatalf("plan: %s", plan)
+	}
+}

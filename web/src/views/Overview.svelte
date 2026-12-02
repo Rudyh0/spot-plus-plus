@@ -27,15 +27,19 @@
   let err = $state<unknown>(null)
   let saved = $state<SavedSearch[]>([])
 
+  // Requests stop when the page is left, so they do not hold one of the
+  // few connections a browser allows per server.
+  const ctl = new AbortController()
+  $effect(() => () => ctl.abort())
   async function load() {
     try {
-      ov = await get<Ov>('/overview')
+      ov = await get<Ov>('/overview', ctl.signal)
     } catch (e) {
-      err = e
+      if ((e as Error).name !== 'AbortError') err = e
     }
   }
   void load()
-  if (can('view')) get<{ searches: SavedSearch[] }>('/searches').then((r) => (saved = r.searches)).catch(() => {})
+  if (can('view')) get<{ searches: SavedSearch[] }>('/searches', ctl.signal).then((r) => (saved = r.searches)).catch(() => {})
   $effect(() =>
     onEvent((type, data) => {
       if (type === 'download' && ov) {

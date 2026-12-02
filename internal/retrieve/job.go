@@ -326,7 +326,7 @@ func (j *job) headersForward(ctx context.Context, minStamp int64) error {
 		})
 		if i%20 == 19 {
 			j.t.log("log.checkpoint", map[string]any{"article": b.high, "group": group})
-			store.InvalidateStats()
+			j.st.InvalidateStats()
 		}
 		return nil
 	})

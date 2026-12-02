@@ -456,7 +456,7 @@ func (m *Manager) finish(ctx context.Context, r *run, err error) {
 	if r.kind == KindUpdate || r.kind == KindInitial {
 		m.lastDone.Store(now)
 	}
-	store.InvalidateStats()
+	m.Store.InvalidateStats()
 	if m.Publish != nil {
 		m.Publish(p)
 	}

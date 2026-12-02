@@ -133,6 +133,8 @@ func New(ctx context.Context, opt Options) (*App, error) {
 // no user yet.
 func (a *App) Start(ctx context.Context) error {
 	ctx, a.cancel = context.WithCancel(ctx)
+	a.Store.Base = ctx
+	a.Store.WarmStats()
 	n, err := a.Auth.Count(ctx)
 	if err != nil {
 		return err

@@ -2,6 +2,7 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"html"
 	"regexp"
@@ -17,6 +18,11 @@ import (
 type Store struct {
 	DB  *db.DB
 	Now func() time.Time
+	// Base bounds background work (counting); cancel it before closing the
+	// database. Set it before the store is used concurrently.
+	Base context.Context
+
+	stats statsCache
 }
 
 // New returns a store.

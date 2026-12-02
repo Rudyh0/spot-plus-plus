@@ -321,21 +321,78 @@ type Stats struct {
 	Comments int64       `json:"comments"`
 }
 
-var statsCache struct {
+type statsCache struct {
 	sync.Mutex
-	at time.Time
-	v  *Stats
+	at      time.Time
+	v       *Stats
+	running chan struct{} // closed when the running computation ends
 }
 
-// Stats counts spots per type. includeAdult adds the erotica type. The
-// result is cached for 30 seconds; the counts of new spots are per user and
-// computed by NewCounts.
+// statsTTL is how long counts are fresh. Older counts are still returned at
+// once while new ones are computed in the background, because counting
+// millions of spots during a retrieve can take a minute.
+const statsTTL = 30 * time.Second
+
+// Stats counts spots per type. Only the very first call waits for the
+// counts; later calls get the last counts and refresh them in the
+// background when they are older than statsTTL. The counts of new spots are
+// per user and computed by NewCounts.
 func (s *Store) Stats(ctx context.Context) (*Stats, error) {
-	statsCache.Lock()
-	defer statsCache.Unlock()
-	if statsCache.v != nil && time.Since(statsCache.at) < 30*time.Second {
-		return statsCache.v, nil
+	s.stats.Lock()
+	v, fresh := s.stats.v, time.Since(s.stats.at) < statsTTL
+	done := s.stats.running
+	if done == nil && (v == nil || !fresh) {
+		done = make(chan struct{})
+		s.stats.running = done
+		go s.refreshStats(done)
 	}
+	s.stats.Unlock()
+	if v != nil {
+		return v, nil
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	s.stats.Lock()
+	v = s.stats.v
+	s.stats.Unlock()
+	if v == nil {
+		return nil, errors.New("spot counts are not available")
+	}
+	return v, nil
+}
+
+// WarmStats computes the counts in the background, so the first page does
+// not wait for them.
+func (s *Store) WarmStats() {
+	s.stats.Lock()
+	defer s.stats.Unlock()
+	if s.stats.running == nil && s.stats.v == nil {
+		s.stats.running = make(chan struct{})
+		go s.refreshStats(s.stats.running)
+	}
+}
+
+func (s *Store) refreshStats(done chan struct{}) {
+	base := s.Base
+	if base == nil {
+		base = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(base, 10*time.Minute)
+	defer cancel()
+	st, err := s.computeStats(ctx)
+	s.stats.Lock()
+	if err == nil {
+		s.stats.v, s.stats.at = st, time.Now()
+	}
+	s.stats.running = nil
+	s.stats.Unlock()
+	close(done)
+}
+
+func (s *Store) computeStats(ctx context.Context) (*Stats, error) {
 	st := &Stats{Types: []TypeCount{}}
 	rows, err := s.DB.R.QueryContext(ctx, `SELECT category, subcat_z, count(*) FROM spots GROUP BY category, subcat_z`)
 	if err != nil {
@@ -354,6 +411,10 @@ func (s *Store) Stats(ctx context.Context) (*Stats, error) {
 		agg[k] += n
 		st.Spots += n
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
 	rows.Close()
 	for k, n := range agg {
 		st.Types = append(st.Types, TypeCount{Type: k, Count: n})
@@ -361,23 +422,28 @@ func (s *Store) Stats(ctx context.Context) (*Stats, error) {
 	var newest, oldest sql.NullInt64
 	_ = s.DB.R.QueryRowContext(ctx, `SELECT max(stamp), min(stamp) FROM spots`).Scan(&newest, &oldest)
 	st.Newest, st.Oldest = newest.Int64, oldest.Int64
-	_ = s.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM comments`).Scan(&st.Comments)
-	statsCache.v, statsCache.at = st, time.Now()
+	if err := s.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM comments`).Scan(&st.Comments); err != nil {
+		return nil, err
+	}
 	return st, nil
 }
 
-// InvalidateStats drops the cached counts (after a retrieve block).
-func InvalidateStats() {
-	statsCache.Lock()
-	statsCache.v = nil
-	statsCache.Unlock()
+// InvalidateStats marks the counts as outdated (after a retrieve block);
+// the next call refreshes them in the background.
+func (s *Store) InvalidateStats() {
+	s.stats.Lock()
+	s.stats.at = time.Time{}
+	s.stats.Unlock()
 }
 
-// NewCounts counts spots added after since, per type.
+// NewCounts counts spots added after since, per type. New spots were
+// posted at most newGrace before since, so the date index limits the work
+// to recent spots; during a first retrieve nearly every spot was added after
+// the last visit, and the added_at index would visit them all.
 func (s *Store) NewCounts(ctx context.Context, since int64) (map[string]int64, int64, error) {
 	out := map[string]int64{}
 	var total int64
-	rows, err := s.DB.R.QueryContext(ctx, `SELECT category, subcat_z, count(*) FROM spots WHERE added_at > ? AND stamp > ? GROUP BY category, subcat_z`, since, since-newGrace)
+	rows, err := s.DB.R.QueryContext(ctx, `SELECT category, subcat_z, count(*) FROM spots INDEXED BY spots_stamp WHERE stamp > ? AND added_at > ? GROUP BY category, subcat_z`, since-newGrace, since)
 	if err != nil {
 		return nil, 0, err
 	}
