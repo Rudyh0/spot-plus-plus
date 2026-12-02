@@ -228,6 +228,27 @@ func (t *tracker) endPhase(name, state string) {
 	})
 }
 
+// seed sets what a phase had already done before this job, so the first
+// retrieve shows its whole range after a resume. found < 0 keeps the count.
+func (t *tracker) seed(name string, done, total, found int64) {
+	t.update(func(p *Progress) {
+		i := t.phaseIndex(name)
+		if i < 0 {
+			return
+		}
+		if done < 0 {
+			done = 0
+		}
+		if total < done {
+			total = done
+		}
+		p.Phases[i].Done, p.Phases[i].Total = done, total
+		if found >= 0 {
+			p.Phases[i].Found = found
+		}
+	})
+}
+
 // advance adds work done in a phase.
 func (t *tracker) advance(name string, done, found int64) {
 	t.update(func(p *Progress) {

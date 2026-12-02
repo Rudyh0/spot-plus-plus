@@ -2,6 +2,7 @@ package retrieve
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -368,6 +369,17 @@ func TestResumeFailedInitialKeepsProgress(t *testing.T) {
 		t.Fatalf("expected a failure in the comments phase: %s %d %s", p.Status, p.Spots, p.Error)
 	}
 
+	// Mimic a job of an older version that only counted its own small part.
+	for i := range p.Phases {
+		if p.Phases[i].State == StateDone {
+			p.Phases[i].Done, p.Phases[i].Total, p.Phases[i].Found = 3, 3, 3
+		}
+	}
+	p.Spots = 0
+	raw, _ := json.Marshal(p)
+	if _, err := f.st.DB.W.Exec(`UPDATE jobs SET progress = ? WHERE id = ?`, string(raw), p.JobID); err != nil {
+		t.Fatal(err)
+	}
 	f.srv.Broken.Store(nil)
 	if _, err := f.m.Enqueue(KindInitial, "manual", 0); err != nil {
 		t.Fatal(err)
@@ -378,6 +390,20 @@ func TestResumeFailedInitialKeepsProgress(t *testing.T) {
 	}
 	if p.Spots != 12 || p.Phases[0].State != StateDone {
 		t.Fatalf("counters not carried over: spots %d, phases %+v", p.Spots, p.Phases)
+	}
+	// Every phase shows the whole first retrieve, not only this job's part.
+	ph := map[string]Phase{}
+	for _, x := range p.Phases {
+		ph[x.Name] = x
+	}
+	if h := ph[PhaseHeaders]; h.Found != 12 || h.Done != h.Total || h.Total < 12 {
+		t.Fatalf("headers phase: %+v", h)
+	}
+	if fu := ph[PhaseFull]; fu.Found != 12 || fu.Done != 12 || fu.Total != 12 {
+		t.Fatalf("full phase: %+v", fu)
+	}
+	if c := ph[PhaseComments]; c.Done != 2 || c.Total != 2 || c.Found != 2 {
+		t.Fatalf("comments phase: %+v", c)
 	}
 	if n := count(t, f.st, `SELECT count(*) FROM comments WHERE full_state = 1`); n != 2 {
 		t.Fatalf("comments with text: %d", n)

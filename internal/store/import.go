@@ -134,6 +134,22 @@ func (s *Store) CountPendingFull(ctx context.Context) (int64, error) {
 	return n, err
 }
 
+// FullCounts returns the number of spots, those still waiting for the full
+// spot, and those that have it.
+func (s *Store) FullCounts(ctx context.Context) (all, pending, full int64, err error) {
+	err = s.DB.R.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(full_state = 0), 0), coalesce(sum(full_state = 1), 0) FROM spots`).Scan(&all, &pending, &full)
+	return
+}
+
+// CommentCounts returns the number of comments, and the number of comments
+// of known spots with and without their text fetched (fetched includes
+// unavailable ones).
+func (s *Store) CommentCounts(ctx context.Context) (all, known, pending int64, err error) {
+	err = s.DB.R.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(k), 0), coalesce(sum(k AND fs = 0), 0) FROM (
+		SELECT c.full_state AS fs, EXISTS (SELECT 1 FROM spots s WHERE s.message_id = c.spot_msgid) AS k FROM comments c)`).Scan(&all, &known, &pending)
+	return
+}
+
 // SetFull stores the full spot.
 func (s *Store) SetFull(ctx context.Context, tx *sql.Tx, id int64, f *spotnet.Full) error {
 	desc := spotnet.Sanitize(f.Description)

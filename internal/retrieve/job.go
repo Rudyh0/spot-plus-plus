@@ -78,6 +78,11 @@ func (m *Manager) newJob(ctx context.Context, r *run) (*job, error) {
 
 func (j *job) close() { j.pool.Close() }
 
+// whole reports whether phases count from the start of the whole retrieve
+// rather than from this job: true for the first retrieve, which may be
+// resumed several times.
+func (j *job) whole() bool { return j.r.kind == KindInitial }
+
 func (j *job) workers() int {
 	n := j.pool.Max()
 	if n < 1 {
@@ -278,6 +283,13 @@ func (j *job) headersForward(ctx context.Context, minStamp int64) error {
 	}
 	j.t.startPhase(PhaseHeaders, total, group)
 	j.t.update(func(p *Progress) { p.Checkpoint = cp })
+	if j.whole() {
+		if first, ok := store.Checkpoint(ctx, j.st.DB.R, cpBackSpots); ok && first <= start {
+			var n int64
+			_ = j.st.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM spots`).Scan(&n)
+			j.t.seed(PhaseHeaders, start-first, maxI(high-first+1, 0), n)
+		}
+	}
 	if total == 0 {
 		j.t.endPhase(PhaseHeaders, StateDone)
 		return nil
@@ -339,6 +351,11 @@ func (j *job) fullSpots(ctx context.Context) error {
 		return err
 	}
 	j.t.startPhase(PhaseFull, total, j.app.Groups.Spots)
+	if j.whole() {
+		if all, pending, full, err := j.st.FullCounts(ctx); err == nil {
+			j.t.seed(PhaseFull, all-pending, all, full)
+		}
+	}
 	var after int64
 	for {
 		if err := j.pause(ctx); err != nil {
@@ -534,6 +551,13 @@ func (j *job) commentsForward(ctx context.Context) error {
 	start := maxI(cp+1, low)
 	j.t.startPhase(PhaseComments, maxI(high-start+1, 0), group)
 	j.t.setStep(PhaseComments, "overview", "articles", maxI(high-start+1, 0))
+	if j.whole() {
+		if first, ok := store.Checkpoint(ctx, j.st.DB.R, cpBackComments); ok && first <= start {
+			var n int64
+			_ = j.st.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM comments`).Scan(&n)
+			j.t.seed(PhaseComments, start-first, maxI(high-first+1, 0), n)
+		}
+	}
 	if err := j.commentsRange(ctx, group, cpComments, start, high, false); err != nil {
 		return err
 	}
@@ -557,6 +581,11 @@ func (j *job) commentBodies(ctx context.Context) error {
 		return err
 	}
 	j.t.setStep(PhaseComments, "bodies", "comments", total)
+	if j.whole() {
+		if _, known, pending, err := j.st.CommentCounts(ctx); err == nil {
+			j.t.seed(PhaseComments, known-pending, known, -1)
+		}
+	}
 	var after int64
 	for {
 		if err := j.pause(ctx); err != nil {
@@ -727,6 +756,30 @@ func (j *job) phaseDone(name string) bool {
 	return false
 }
 
+// seedFinished fills in the counts of phases a resumed first retrieve took
+// over as finished, from the checkpoints and the database (earlier jobs may
+// only have counted their own part).
+func (j *job) seedFinished(ctx context.Context) {
+	if j.phaseDone(PhaseHeaders) {
+		first, ok1 := store.Checkpoint(ctx, j.st.DB.R, cpBackSpots)
+		last, ok2 := store.Checkpoint(ctx, j.st.DB.R, cpSpots)
+		var n int64
+		if ok1 && ok2 && last >= first && j.st.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM spots`).Scan(&n) == nil {
+			j.t.seed(PhaseHeaders, last-first+1, last-first+1, n)
+		}
+	}
+	if j.phaseDone(PhaseFull) {
+		if all, pending, full, err := j.st.FullCounts(ctx); err == nil {
+			j.t.seed(PhaseFull, all-pending, all-pending, full)
+		}
+	}
+	if j.phaseDone(PhaseComments) {
+		if all, known, pending, err := j.st.CommentCounts(ctx); err == nil {
+			j.t.seed(PhaseComments, known-pending, known-pending, all)
+		}
+	}
+}
+
 func (j *job) runInitial(ctx context.Context) error {
 	from := j.app.RetrieveFrom
 	if j.app.RangeMonths > 0 && from == 0 {
@@ -736,6 +789,7 @@ func (j *job) runInitial(ctx context.Context) error {
 	if target > 0 {
 		target -= startMarginSecs
 	}
+	j.seedFinished(ctx)
 	if !j.phaseDone(PhaseLocate) {
 		j.t.startPhase(PhaseLocate, 0, j.app.Groups.Spots)
 		_, hasSpots := store.Checkpoint(ctx, j.st.DB.R, cpSpots)

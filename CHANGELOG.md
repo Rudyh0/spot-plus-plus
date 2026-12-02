@@ -10,6 +10,7 @@ All notable changes to Spot++ are documented here. The format follows
 
 - The retrieve stopped with "short response" on articles that contain a bare line feed followed by a dot inside a line (spam comments on Spotnet). Only CRLF now ends a line, as RFC 3977 requires.
 - "Resume from checkpoint" on a failed first retrieve now keeps the counters and finished phases instead of starting the count at zero.
+- After a resume, every phase of the first retrieve shows the whole retrieve (taken from the checkpoints and the database) instead of only the part of the last job.
 
 ### Added
 
