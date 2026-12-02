@@ -43,7 +43,7 @@
 
 <div class="solo">
   <form class="logincard" onsubmit={submit} novalidate>
-    <div class="row-flex" style="gap:12px"><Logo size={34} /><span style="font-size:20px;font-weight:600;letter-spacing:-.01em">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
+    <div class="row-flex" style="gap:12px"><Logo size={44} /><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
     <div class="stack g8"><h1 class="h1">{t('login.title')}</h1><p class="sub">{t('login.welcome')}</p></div>
     <div class="stack g16">
       <div class="field"><label for="lu">{t('login.username')}</label><input class="input" id="lu" autocomplete="username" bind:value={username} style="height:44px" /></div>

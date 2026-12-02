@@ -93,7 +93,7 @@
 </script>
 
 <div class="solo" style="align-items:flex-start;padding-top:64px"><div class="prep">
-  <div class="row-flex" style="gap:10px"><Logo /><span style="font-size:17px;font-weight:600">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
+  <div class="row-flex" style="gap:10px"><Logo size={34} /><span style="font-size:19px;font-weight:600">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
   {#if !p}
     <div class="callout"><span class="dot run" style="margin-top:6px"></span><span>{t('common.loading')}</span></div>
   {:else if done}

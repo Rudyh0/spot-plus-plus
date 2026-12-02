@@ -8,6 +8,7 @@ All notable changes to Spot++ are documented here. The format follows
 
 ### Changed
 
+- The logo is larger: 36 px in the sidebar, 30 px in the mobile bar, 44 px on the login page.
 - The `:dev` image is built from the new `dev` branch; `main` is for releases.
 
 ### Fixed

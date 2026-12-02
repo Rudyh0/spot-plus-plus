@@ -95,7 +95,7 @@
 
 <div class="app">
   <nav class="sidebar" aria-label={t('nav.main')}>
-    <a class="brand" href="/"><Logo /><span>Spot<b>++</b></span></a>
+    <a class="brand" href="/"><Logo size={36} /><span>Spot<b>++</b></span></a>
     <div class="nav">
       {#each nav as [href, icon, label, name] (href)}
         <a {href} class={isOn(name) ? 'on' : ''} aria-current={isOn(name) ? 'page' : undefined} title={label}>
@@ -127,7 +127,7 @@
   </nav>
   <div class="main">
     <header class="topbar {app.incognito ? 'incog' : ''}">
-      <a class="mlogo" href="/" aria-label={t('nav.home_label')}><Logo size={24} /></a>
+      <a class="mlogo" href="/" aria-label={t('nav.home_label')}><Logo size={30} /></a>
       {#if route.name === 'browse'}
         <div class="row-flex" style="flex:1"><span class="h2">{t('nav.browse')}</span>{#if browse.f.types.length === 1}<span class="muted"><Icon name="chevR" size={14} /></span><span class="sub">{lang(cats[+browse.f.types[0][0]] || { nl: '', en: '' })} · {browse.f.types[0].length > 1 ? typeLabel(browse.f.types[0]) : t('tree.all_platforms')}</span>{/if}</div>
       {:else if can('view')}

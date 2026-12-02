@@ -1,6 +1,6 @@
 // Global app state.
 import { get, post, put, setCSRF, setIncognitoHeader } from './api'
-import { i18n } from './i18n.svelte'
+import { i18n, t } from './i18n.svelte'
 import type { Bootstrap, Catalog, Prefs, Progress, RetrieveSummary, SavedSearch, User } from './types'
 
 export interface Toast {
@@ -8,6 +8,8 @@ export interface Toast {
   text: string
   action?: { label: string; run: () => void }
   kind?: 'ok' | 'bad'
+  /** Stays until the user acts on it or closes it. */
+  sticky?: boolean
 }
 
 export const app = $state({
@@ -27,9 +29,10 @@ export const app = $state({
 })
 
 let toastID = 0
-export function toast(text: string, opts: { action?: Toast['action']; kind?: Toast['kind'] } = {}) {
+export function toast(text: string, opts: { action?: Toast['action']; kind?: Toast['kind']; sticky?: boolean } = {}) {
   const t: Toast = { id: ++toastID, text, ...opts }
   app.toasts.push(t)
+  if (t.sticky) return
   setTimeout(() => {
     const i = app.toasts.findIndex((x) => x.id === t.id)
     if (i >= 0) app.toasts.splice(i, 1)
@@ -62,9 +65,36 @@ export function applyTheme() {
   if (app.user?.prefs?.language) i18n.lang = app.user.prefs.language
 }
 
+// The server version this page was loaded with. After an update the page
+// keeps running the old code until it is reloaded, so Spot++ asks for that.
+let loadedVersion = ''
+let updateShown = false
+
+export async function checkVersion() {
+  if (!loadedVersion || updateShown) return
+  try {
+    const r = await fetch('/api/version', { cache: 'no-store' })
+    if (!r.ok) return
+    const v = (await r.json()) as { version: string }
+    if (v.version && v.version !== loadedVersion) {
+      updateShown = true
+      toast(t('app.update'), { sticky: true, action: { label: t('app.reload'), run: () => location.reload() } })
+    }
+  } catch {
+    /* offline or restarting: next time */
+  }
+}
+
 export async function loadBoot() {
   const b = await get<Bootstrap>('/bootstrap')
   app.boot = b
+  if (!loadedVersion) {
+    loadedVersion = b.version
+    setInterval(() => void checkVersion(), 5 * 60_000)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void checkVersion()
+    })
+  }
   app.user = b.user
   setCSRF(b.csrf || '')
   i18n.lang = b.user?.prefs?.language || b.language || 'nl'

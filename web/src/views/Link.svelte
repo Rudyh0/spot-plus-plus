@@ -39,7 +39,7 @@
 
 <div class="solo">
   <form class="logincard" onsubmit={submit}>
-    <div class="row-flex" style="gap:12px"><Logo size={34} /><span style="font-size:20px;font-weight:600">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
+    <div class="row-flex" style="gap:12px"><Logo size={44} /><span style="font-size:22px;font-weight:600">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
     {#if invalid}
       <div class="stack g8"><h1 class="h1">{t('link.invalid_title')}</h1><p class="sub">{t('link.invalid_text')}</p></div>
       <a class="btn" href="/login">{t('login.title')}</a>

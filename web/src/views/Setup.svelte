@@ -166,7 +166,7 @@
 
 <div class="wiz">
   <aside class="wrail">
-    <div class="row-flex" style="gap:10px"><Logo /><span style="font-size:17px;font-weight:600">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
+    <div class="row-flex" style="gap:10px"><Logo size={34} /><span style="font-size:19px;font-weight:600">Spot<b style="color:var(--accent);font-weight:600">++</b></span></div>
     <div class="stack g8">
       <p class="slabel" style="padding:0 10px">{t('setup.title')}</p>
       <nav class="steps" aria-label={t('setup.steps_label')}>
@@ -181,7 +181,7 @@
     <p class="hint" style="margin-top:auto;padding:0 10px">{t('setup.rail_hint')}</p>
   </aside>
   <main class="wmain"><div class="wstep">
-    <div class="wmob"><div class="spread"><span class="row-flex" style="gap:8px"><Logo size={22} /><b style="font-weight:600">Spot<span style="color:var(--accent)">++</span></b></span><span class="hint">{steps[st - 1]}</span></div><div class="bar" style="height:4px"><span style="width:{(st / STEPS) * 100}%"></span></div></div>
+    <div class="wmob"><div class="spread"><span class="row-flex" style="gap:8px"><Logo size={26} /><b style="font-weight:600">Spot<span style="color:var(--accent)">++</span></b></span><span class="hint">{steps[st - 1]}</span></div><div class="bar" style="height:4px"><span style="width:{(st / STEPS) * 100}%"></span></div></div>
     <div class="stack g8"><p class="eyebrow">{t('setup.step_of', { n: st, total: STEPS })}</p><h1>{t('setup.s' + st + '.title')}</h1><p class="body">{t('setup.s' + st + '.text')}</p></div>
 
     {#if st === 1}

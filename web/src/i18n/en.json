@@ -1,4 +1,5 @@
 {
+  "app": { "update": "A new version of Spot++ has been installed.", "reload": "Reload" },
   "common": {
     "apply": "Apply", "cancel": "Cancel", "change": "Change", "clear": "Clear", "close": "Close",
     "copied": "Copied", "copy": "Copy", "copy_failed": "This browser does not allow copying; select the text and copy it yourself",
@@ -118,7 +119,7 @@
     "no_description": "This spot has no description.", "full_pending": "The description is fetched with the next retrieve.",
     "full_unavailable": "The full spot is no longer on your Usenet server.", "more_by": "More by {poster}", "no_more": "No other spots"
   },
-  "comments": {
+  "comments": { "smileys": "Smileys",
     "none": "No comments yet.", "unknown": "Unknown", "you": "You", "pending": "The text of this comment is fetched with the next retrieve.",
     "post_title": "Post a comment", "placeholder": "How was the quality? Did it complete?", "rating": "Rating", "no_rating": "None",
     "post": "Post", "posting": "Signing, computing hashcash and posting…", "posted": "Posted to Usenet.",

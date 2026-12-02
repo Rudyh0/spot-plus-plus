@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte'
   import Thumb from '../components/Thumb.svelte'
+  import { SMILEYS, withSmileys } from '../lib/smileys'
   import { get, post } from '../lib/api'
   import { errText, num, t } from '../lib/i18n.svelte'
   import { app, can, codeName, lang, newznabName, pref, toast } from '../lib/state.svelte'
@@ -39,6 +40,21 @@
   type C = { id: number; poster: string; spotter_id: string; verified: boolean; body: string; rating: number; stamp: number; own: boolean; pending: boolean }
   let comments = $state<C[] | null>(null)
   let cText = $state('')
+  let cBox = $state<HTMLTextAreaElement>()
+  let showEmo = $state(false)
+  // Inserts the Spotnet code at the cursor, so other clients show their
+  // own smiley for it.
+  function insertSmiley(code: string) {
+    const tag = `[img=${code}]`
+    const el = cBox
+    const at = el ? el.selectionStart : cText.length
+    const end = el ? el.selectionEnd : cText.length
+    cText = cText.slice(0, at) + tag + cText.slice(end)
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(at + tag.length, at + tag.length)
+    })
+  }
   let cRating = $state(0)
   let cBusy = $state(false)
   let cState = $state('')
@@ -199,15 +215,16 @@
               {#each comments as c (c.id)}
                 <div class="cmt"><span class="avatar" style="background:var(--tone-{c.poster.length % 4})">{(c.poster || '?')[0]}</span>
                   <div><div class="who">{c.poster || t('comments.unknown')}{#if c.verified}<span style="color:var(--accent)" title={t('spot.verified_short')}><Icon name="shield" size={14} /></span>{/if}{#if c.own}<span class="pill">{t('comments.you')}</span>{/if}<span class="muted">{when(c.stamp).join(' ')}</span>{#if c.rating > 0}<span class="pill" style="margin-left:auto">★ {c.rating}</span>{/if}</div>
-                    <p style="white-space:pre-wrap">{c.pending ? t('comments.pending') : c.body}</p></div></div>
+                    <p style="white-space:pre-wrap">{#if c.pending}{t('comments.pending')}{:else}{#each withSmileys(c.body) as part, i (i)}{#if 'emoji' in part}<span class="emo" role="img" aria-label={part.code} title="[img={part.code}]">{part.emoji}</span>{:else}{part.text}{/if}{/each}{/if}</p></div></div>
               {/each}
             {/if}
           </div>
           {#if can('comment')}
             <form class="card pad stack g12 cform" onsubmit={postComment}>
               <p class="h3">{t('comments.post_title')}</p>
-              <textarea class="input" rows="4" bind:value={cText} placeholder={t('comments.placeholder')} required maxlength="4000"></textarea>
-              <div class="spread"><label class="row-flex" style="gap:8px;font-size:13px">{t('comments.rating')}<select class="input" style="height:34px;width:auto;font-size:13px" bind:value={cRating}><option value={0}>{t('comments.no_rating')}</option>{#each [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as x (x)}<option value={x}>{x}</option>{/each}</select></label>
+              <textarea class="input" rows="4" bind:this={cBox} bind:value={cText} placeholder={t('comments.placeholder')} required maxlength="4000"></textarea>
+              {#if showEmo}<div class="emopick" id="emopick" role="group" aria-label={t('comments.smileys')}>{#each Object.entries(SMILEYS) as [code, emoji] (code)}<button type="button" class="emo-btn" title="[img={code}]" aria-label={code} onclick={() => insertSmiley(code)}>{emoji}</button>{/each}</div>{/if}
+              <div class="spread"><div class="row-flex" style="gap:12px"><button type="button" class="btn btn-ghost btn-sm" aria-expanded={showEmo} aria-controls="emopick" onclick={() => (showEmo = !showEmo)}><span style="font-size:16px;line-height:1">🙂</span>{t('comments.smileys')}</button><label class="row-flex" style="gap:8px;font-size:13px">{t('comments.rating')}<select class="input" style="height:34px;width:auto;font-size:13px" bind:value={cRating}><option value={0}>{t('comments.no_rating')}</option>{#each [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as x (x)}<option value={x}>{x}</option>{/each}</select></label></div>
                 <button class="btn btn-primary" disabled={cBusy || !cText.trim()}>{t('comments.post')}</button></div>
               <div class="hint">{#if cState}<span class="row-flex" style="gap:8px">{#if cBusy}<span class="dot run"></span>{:else}<Icon name="check" size={16} sw={2} />{/if}{cState}</span>{:else}{@html t('comments.signed', { name: app.incognito ? t('comments.anonymous') : app.user?.display_name || '', group: groups?.comments || '' })}{/if}</div>
             </form>
