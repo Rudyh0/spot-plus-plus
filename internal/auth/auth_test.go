@@ -128,3 +128,45 @@ func TestLimiter(t *testing.T) {
 		t.Fatal("bucket")
 	}
 }
+
+// A request after a long pause records activity, but must not wait for the
+// writer while a retrieve keeps it busy.
+func TestActivityDoesNotWaitForWriter(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	u, err := s.Create(ctx, "rudy", "Rudy", RoleAdmin, "een lang wachtwoord", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := s.CreateSession(ctx, u.ID, true, 30, "test", "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Pretend the last activity was an hour ago.
+	s.now = func() time.Time { return time.Now().Add(time.Hour) }
+
+	tx, err := s.db.W.BeginTx(ctx, nil) // the writer is busy
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_, u2, err := s.SessionByToken(ctx, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Touch(ctx, u2)
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("request waited %s for the writer", d)
+	}
+	if u2.PrevVisit != u.LastActive {
+		t.Fatalf("prev visit %d, want %d", u2.PrevVisit, u.LastActive)
+	}
+	_ = tx.Rollback()
+	s.Wait()
+	var seen, active int64
+	_ = s.db.R.QueryRow(`SELECT last_seen FROM sessions`).Scan(&seen)
+	_ = s.db.R.QueryRow(`SELECT last_active FROM users WHERE id = ?`, u.ID).Scan(&active)
+	if seen != s.now().Unix() || active != s.now().Unix() {
+		t.Fatalf("activity not written: last_seen %d, last_active %d", seen, active)
+	}
+}

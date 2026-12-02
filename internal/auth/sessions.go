@@ -83,7 +83,7 @@ func (s *Service) SessionByToken(ctx context.Context, token string) (*Session, *
 		if ses.ExpiresAt-ses.CreatedAt <= int64(shortSession/time.Second)+60 {
 			exp = now.Add(shortSession).Unix()
 		}
-		_, _ = s.db.W.ExecContext(ctx, `UPDATE sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?`, now.Unix(), exp, ses.TokenHash)
+		s.later("session:"+string(ses.TokenHash), `UPDATE sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?`, now.Unix(), exp, ses.TokenHash)
 	}
 	return ses, u, nil
 }

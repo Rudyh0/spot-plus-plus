@@ -169,6 +169,7 @@ func (a *App) Shutdown(ctx context.Context) {
 	}
 	a.Retrieve.Shutdown(ctx)
 	a.wg.Wait()
+	a.Auth.Wait()
 	a.Usenet.Close()
 	_ = a.DB.Close()
 }

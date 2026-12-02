@@ -134,19 +134,23 @@ func (s *Store) CountPendingFull(ctx context.Context) (int64, error) {
 	return n, err
 }
 
-// FullCounts returns the number of spots, those still waiting for the full
-// spot, and those that have it.
-func (s *Store) FullCounts(ctx context.Context) (all, pending, full int64, err error) {
-	err = s.DB.R.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(full_state = 0), 0), coalesce(sum(full_state = 1), 0) FROM spots`).Scan(&all, &pending, &full)
+// FullCounts returns the number of spots and of those still waiting for
+// the full spot. Both use an index; there is no table scan.
+func (s *Store) FullCounts(ctx context.Context) (all, pending int64, err error) {
+	if err = s.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM spots`).Scan(&all); err != nil {
+		return
+	}
+	err = s.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM spots WHERE full_state = 0`).Scan(&pending)
 	return
 }
 
-// CommentCounts returns the number of comments, and the number of comments
-// of known spots with and without their text fetched (fetched includes
-// unavailable ones).
-func (s *Store) CommentCounts(ctx context.Context) (all, known, pending int64, err error) {
-	err = s.DB.R.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(k), 0), coalesce(sum(k AND fs = 0), 0) FROM (
-		SELECT c.full_state AS fs, EXISTS (SELECT 1 FROM spots s WHERE s.message_id = c.spot_msgid) AS k FROM comments c)`).Scan(&all, &known, &pending)
+// CommentCounts returns the number of comments and of those whose text has
+// not been fetched (also of unknown spots). Both use an index.
+func (s *Store) CommentCounts(ctx context.Context) (all, pending int64, err error) {
+	if err = s.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM comments`).Scan(&all); err != nil {
+		return
+	}
+	err = s.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM comments WHERE full_state = 0`).Scan(&pending)
 	return
 }
 

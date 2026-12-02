@@ -399,7 +399,7 @@ func TestResumeFailedInitialKeepsProgress(t *testing.T) {
 	if h := ph[PhaseHeaders]; h.Found != 12 || h.Done != h.Total || h.Total < 12 {
 		t.Fatalf("headers phase: %+v", h)
 	}
-	if fu := ph[PhaseFull]; fu.Found != 12 || fu.Done != 12 || fu.Total != 12 {
+	if fu := ph[PhaseFull]; fu.Done != 12 || fu.Total != 12 {
 		t.Fatalf("full phase: %+v", fu)
 	}
 	if c := ph[PhaseComments]; c.Done != 2 || c.Total != 2 || c.Found != 2 {

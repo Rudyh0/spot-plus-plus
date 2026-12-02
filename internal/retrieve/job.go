@@ -352,8 +352,8 @@ func (j *job) fullSpots(ctx context.Context) error {
 	}
 	j.t.startPhase(PhaseFull, total, j.app.Groups.Spots)
 	if j.whole() {
-		if all, pending, full, err := j.st.FullCounts(ctx); err == nil {
-			j.t.seed(PhaseFull, all-pending, all, full)
+		if all, pending, err := j.st.FullCounts(ctx); err == nil {
+			j.t.seed(PhaseFull, all-pending, all, -1)
 		}
 	}
 	var after int64
@@ -582,8 +582,10 @@ func (j *job) commentBodies(ctx context.Context) error {
 	}
 	j.t.setStep(PhaseComments, "bodies", "comments", total)
 	if j.whole() {
-		if _, known, pending, err := j.st.CommentCounts(ctx); err == nil {
-			j.t.seed(PhaseComments, known-pending, known, -1)
+		// Fetched so far (the text, or known to be unavailable) plus what is
+		// still to fetch for known spots; comments of unknown spots wait.
+		if all, pending, err := j.st.CommentCounts(ctx); err == nil {
+			j.t.seed(PhaseComments, all-pending, all-pending+total, -1)
 		}
 	}
 	var after int64
@@ -769,13 +771,13 @@ func (j *job) seedFinished(ctx context.Context) {
 		}
 	}
 	if j.phaseDone(PhaseFull) {
-		if all, pending, full, err := j.st.FullCounts(ctx); err == nil {
-			j.t.seed(PhaseFull, all-pending, all-pending, full)
+		if all, pending, err := j.st.FullCounts(ctx); err == nil {
+			j.t.seed(PhaseFull, all-pending, all-pending, -1)
 		}
 	}
 	if j.phaseDone(PhaseComments) {
-		if all, known, pending, err := j.st.CommentCounts(ctx); err == nil {
-			j.t.seed(PhaseComments, known-pending, known-pending, all)
+		if all, pending, err := j.st.CommentCounts(ctx); err == nil {
+			j.t.seed(PhaseComments, all-pending, all-pending, all)
 		}
 	}
 }
