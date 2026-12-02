@@ -13,6 +13,9 @@ services:
       - TZ=Europe/Amsterdam
     volumes:
       - ./data:/data
+      # Optional: keep backups on another disk or a NAS share. Spot++ writes
+      # each backup next to the database first and then copies it there.
+      # - /mnt/nas/spotpp-backups:/data/backups
     secrets:
       - spotpp_master_key
 

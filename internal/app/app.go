@@ -203,29 +203,54 @@ func (a *App) SetupToken() string { return a.setupToken() }
 // errNoSpace means a backup was skipped because the disk is too full.
 var errNoSpace = errors.New("not enough free disk space for a backup")
 
-// backup writes a consistent copy and removes old automatic backups. Old
-// backups go first, so at most BackupKeep exist at any time; a backup that
-// would not fit with room to spare is skipped.
+// backup writes a consistent copy and then removes old automatic backups,
+// so the previous backup stays until the new one is complete. Only when the
+// backup folder lacks room does the oldest go first; a backup that still
+// does not fit (or has no room to be written locally first) is skipped.
 func (a *App) backup(ctx context.Context) (string, error) {
 	dir := filepath.Join(a.opt.DataDir, "backups")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
-	a.rotateBackups(dir, 1)
-	need := a.DB.Size() + a.DB.Size()/10
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(dir, &st); err == nil {
-		if free := int64(st.Bavail) * int64(st.Bsize); free < need+(1<<30) {
-			a.Log.Warn("backup skipped", "reason", "disk almost full", "free_bytes", free, "needed_bytes", need)
-			return "", errNoSpace
+	need := a.DB.Size() + a.DB.Size()/10 + 1<<30
+	if free := freeBytes(a.opt.DataDir); free >= 0 && free < need {
+		a.Log.Warn("backup skipped", "reason", "data disk almost full", "free_bytes", free, "needed_bytes", need)
+		return "", errNoSpace
+	}
+	if !sameDevice(dir, a.opt.DataDir) {
+		if free := freeBytes(dir); free >= 0 && free < need {
+			a.rotateBackups(dir, 1)
+			if free := freeBytes(dir); free >= 0 && free < need {
+				a.Log.Warn("backup skipped", "reason", "backup folder almost full", "free_bytes", free, "needed_bytes", need)
+				return "", errNoSpace
+			}
 		}
 	}
 	path := filepath.Join(dir, "spotpp-"+time.Now().Format("2006-01-02-150405")+".db")
 	if err := a.DB.Backup(ctx, path); err != nil {
-		_ = os.Remove(path)
 		return "", err
 	}
+	a.rotateBackups(dir, 0)
+	a.Log.Info("backup written", "path", path)
 	return path, nil
+}
+
+// freeBytes returns the free space for the folder's file system, or -1.
+func freeBytes(dir string) int64 {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return -1
+	}
+	return int64(st.Bavail) * int64(st.Bsize)
+}
+
+// sameDevice reports whether two folders are on the same file system.
+func sameDevice(a, b string) bool {
+	var sa, sb syscall.Stat_t
+	if syscall.Stat(a, &sa) != nil || syscall.Stat(b, &sb) != nil {
+		return true
+	}
+	return sa.Dev == sb.Dev
 }
 
 // rotateBackups removes the oldest automatic backups until room more fit

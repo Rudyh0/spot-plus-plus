@@ -172,3 +172,30 @@ func TestBackupNextToWriter(t *testing.T) {
 		t.Fatalf("backup file: %v", err)
 	}
 }
+
+// moveFile copies when the destination is on another file system (a NAS
+// share) and leaves no partial file behind.
+func TestMoveFileAcrossFileSystems(t *testing.T) {
+	shm, err := os.MkdirTemp("/dev/shm", "spotpp-test")
+	if err != nil {
+		t.Skip("no /dev/shm")
+	}
+	defer os.RemoveAll(shm)
+	src := filepath.Join(shm, "a.db")
+	if err := os.WriteFile(src, []byte(strings.Repeat("data", 1000)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "b.db")
+	if err := moveFile(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(dst); err != nil || len(b) != 4000 {
+		t.Fatalf("copy: %d bytes, %v", len(b), err)
+	}
+	if _, err := os.Stat(src); !os.IsNotExist(err) {
+		t.Fatal("source not removed")
+	}
+	if _, err := os.Stat(dst + ".partial"); !os.IsNotExist(err) {
+		t.Fatal("partial file left")
+	}
+}

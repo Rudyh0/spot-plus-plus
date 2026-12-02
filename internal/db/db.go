@@ -11,6 +11,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -259,7 +260,7 @@ func (d *DB) migrate(backupDir string, log *slog.Logger) error {
 		}
 		dst := filepath.Join(backupDir, fmt.Sprintf("spotpp-v%d-before-migration-%s.db", current, time.Now().UTC().Format("20060102-150405")))
 		log.Info("backing up database before migration", "to", dst)
-		if _, err := d.W.Exec(`VACUUM INTO ?`, dst); err != nil {
+		if err := d.Backup(context.Background(), dst); err != nil {
 			return fmt.Errorf("backup before migration: %w", err)
 		}
 	}
@@ -292,16 +293,56 @@ func (d *DB) Backup(ctx context.Context, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 		return err
 	}
+	// SQLite writes the copy next to the database first: the backup folder
+	// may be a network share, where SQLite's file locking is unreliable.
+	tmp := filepath.Join(filepath.Dir(d.Path), ".backup-"+strconv.FormatInt(time.Now().UnixNano(), 36)+".db")
+	defer os.Remove(tmp)
 	// A connection of its own: VACUUM INTO only reads, so in WAL mode it
 	// runs next to the writer instead of holding it for the whole copy.
 	c, err := sql.Open("sqlite3", "file:"+d.Path+"?_busy_timeout=15000")
 	if err != nil {
 		return err
 	}
-	defer c.Close()
 	c.SetMaxOpenConns(1)
-	_, err = c.ExecContext(ctx, `VACUUM INTO ?`, dst)
-	return err
+	_, err = c.ExecContext(ctx, `VACUUM INTO ?`, tmp)
+	c.Close()
+	if err != nil {
+		return err
+	}
+	return moveFile(tmp, dst)
+}
+
+// moveFile renames src to dst, or copies it when dst is on another file
+// system. The copy is written as dst.partial and renamed when complete.
+func moveFile(src, dst string) error {
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	part := dst + ".partial"
+	out, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Sync()
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(part, dst)
+	}
+	if err != nil {
+		_ = os.Remove(part)
+		return err
+	}
+	return os.Remove(src)
 }
 
 // IntegrityCheck runs SQLite's quick check and the FTS integrity checks.
