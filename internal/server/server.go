@@ -1,6 +1,5 @@
-// Package server wires the HTTP routes. For now it serves the health check,
-// the version and the frontend; the API and the Newznab endpoint follow in
-// the development phase.
+// Package server wires the HTTP routes: the health check, the JSON API, the
+// Newznab API and the frontend.
 package server
 
 import (
@@ -16,9 +15,22 @@ import (
 	"github.com/rudyh0/spot-plus-plus/internal/web"
 )
 
+// Routes are the handlers mounted by New.
+type Routes struct {
+	API     http.Handler // /api/v1/
+	Newznab http.Handler // /api and /newznab/api
+}
+
 // New returns the root handler.
-func New(log *slog.Logger) http.Handler {
+func New(log *slog.Logger, rt Routes) http.Handler {
 	mux := http.NewServeMux()
+	if rt.API != nil {
+		mux.Handle("/api/v1/", rt.API)
+	}
+	if rt.Newznab != nil {
+		mux.Handle("/api", rt.Newznab)
+		mux.Handle("/newznab/api", rt.Newznab)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -45,7 +57,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func spa(files fs.FS) http.Handler {
 	fileServer := http.FileServerFS(files)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") {
+		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api" {
 			http.NotFound(w, r)
 			return
 		}

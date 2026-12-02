@@ -154,6 +154,14 @@ func Dial(ctx context.Context, cfg Config) (*Conn, error) {
 	return c, nil
 }
 
+// TLSVersion returns the negotiated TLS version ("" without TLS).
+func (c *Conn) TLSVersion() string {
+	if tc, ok := c.nc.(*tls.Conn); ok {
+		return tls.VersionName(tc.ConnectionState().Version)
+	}
+	return ""
+}
+
 func (c *Conn) deadline() { _ = c.nc.SetDeadline(time.Now().Add(c.cfg.timeout())) }
 
 // Close sends QUIT and closes the connection.

@@ -14,7 +14,7 @@ import (
 func newTestServer(t *testing.T) (*httptest.Server, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer
-	ts := httptest.NewServer(New(slog.New(slog.NewTextHandler(&logs, nil))))
+	ts := httptest.NewServer(New(slog.New(slog.NewTextHandler(&logs, nil)), Routes{}))
 	t.Cleanup(ts.Close)
 	return ts, &logs
 }

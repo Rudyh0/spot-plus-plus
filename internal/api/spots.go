@@ -1,0 +1,473 @@
+package api
+
+import (
+	"context"
+	"database/sql"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/rudyh0/spot-plus-plus/internal/auth"
+	"github.com/rudyh0/spot-plus-plus/internal/cache"
+	"github.com/rudyh0/spot-plus-plus/internal/downloads"
+	"github.com/rudyh0/spot-plus-plus/internal/images"
+	"github.com/rudyh0/spot-plus-plus/internal/search"
+	"github.com/rudyh0/spot-plus-plus/internal/settings"
+	"github.com/rudyh0/spot-plus-plus/internal/spotnet"
+	"github.com/rudyh0/spot-plus-plus/internal/store"
+)
+
+type setApp = settings.App
+
+func (a *API) catalog(w http.ResponseWriter, r *http.Request) error {
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	writeJSON(w, http.StatusOK, map[string]any{"categories": spotnet.Catalog, "newznab": spotnet.NewznabCategories, "fields": search.AllFields})
+	return nil
+}
+
+func prefBool(u *auth.User, key string, def bool) bool {
+	if b, ok := u.Pref(key, def).(bool); ok {
+		return b
+	}
+	return def
+}
+
+// adultMode applies the erotica rule: never without the permission; in
+// its own category and in searches always; in general lists only when the
+// user switched it on.
+func adultMode(u *auth.User, p *store.ListParams, query string) {
+	if !u.Can(auth.PermAdult) {
+		p.Adult = store.AdultExclude
+		return
+	}
+	onlyAdult := len(p.Types) > 0
+	for _, t := range p.Types {
+		if t != "0z3" {
+			onlyAdult = false
+		}
+	}
+	switch {
+	case onlyAdult:
+		p.Adult = store.AdultInclude
+	case strings.TrimSpace(query) != "":
+		p.Adult = store.AdultInclude
+	case prefBool(u, "adult_overview", false):
+		p.Adult = store.AdultInclude
+	default:
+		p.Adult = store.AdultExclude
+	}
+	// Selected types that include erotica among others: include it.
+	for _, t := range p.Types {
+		if t == "0z3" {
+			p.Adult = store.AdultInclude
+		}
+	}
+}
+
+// listParams reads the browse parameters.
+func (a *API) listParams(r *http.Request, u *auth.User) store.ListParams {
+	q := r.URL.Query()
+	p := store.ListParams{
+		Query:         q.Get("q"),
+		Fields:        qList(r, "fields"),
+		Types:         qList(r, "types"),
+		Subcats:       qList(r, "subcats"),
+		MinSize:       qInt64(r, "min"),
+		MaxSize:       qInt64(r, "max"),
+		Poster:        strings.TrimSpace(q.Get("poster")),
+		Sort:          q.Get("sort"),
+		Asc:           q.Get("asc") == "1",
+		Limit:         qInt(r, "limit", 50),
+		Offset:        qInt(r, "offset", 0),
+		UserID:        u.ID,
+		NewSince:      u.PrevVisit,
+		OnlyVerified:  q.Get("verified") == "1",
+		OnlyNew:       q.Get("new") == "1",
+		SpamThreshold: a.Settings.Get().SpamThreshold,
+	}
+	var fields []string
+	for _, f := range p.Fields {
+		if search.ValidField(f) {
+			fields = append(fields, f)
+		}
+	}
+	p.Fields = fields
+	if len(p.Fields) == 0 {
+		if l, ok := u.Pref("search_fields", nil).([]any); ok {
+			for _, x := range l {
+				if s, ok := x.(string); ok && search.ValidField(s) {
+					p.Fields = append(p.Fields, s)
+				}
+			}
+		}
+	}
+	if days := qInt(r, "days", 0); days > 0 {
+		p.Since = time.Now().Add(-time.Duration(days) * 24 * time.Hour).Unix()
+	}
+	if hours := qInt(r, "hours", 0); hours > 0 {
+		p.Since = time.Now().Add(-time.Duration(hours) * time.Hour).Unix()
+	}
+	if s := qInt64(r, "after"); s > 0 {
+		p.MinID = s
+	}
+	adultMode(u, &p, p.Query)
+	return p
+}
+
+func (a *API) listSpots(w http.ResponseWriter, r *http.Request) error {
+	u := userFrom(r)
+	p := a.listParams(r, u)
+	p.Count = r.URL.Query().Get("count") != "0"
+	unseen := r.URL.Query().Get("unseen") == "1"
+	start := time.Now()
+	var res *store.ListResult
+	var err error
+	if unseen {
+		res, err = a.listUnseen(r.Context(), p, u.ID)
+	} else {
+		res, err = a.Store.List(r.Context(), p)
+	}
+	if err != nil {
+		if errors.Is(err, store.ErrBadQuery) {
+			return apiErr(http.StatusBadRequest, "bad_query")
+		}
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"spots": res.Spots, "total": res.Total, "suggestion": res.Suggestion, "terms": res.Terms, "ms": time.Since(start).Milliseconds(), "fields": p.Fields})
+	return nil
+}
+
+// listUnseen filters out opened spots. It is done in SQL via a temporary
+// exclusion list of the user's views.
+func (a *API) listUnseen(ctx context.Context, p store.ListParams, userID int64) (*store.ListResult, error) {
+	p.ExcludeViewedBy = userID
+	return a.Store.List(ctx, p)
+}
+
+// facets counts subcategory codes of one letter within the current
+// results (ignoring the selection of that letter itself).
+func (a *API) facets(w http.ResponseWriter, r *http.Request) error {
+	u := userFrom(r)
+	p := a.listParams(r, u)
+	letter := r.URL.Query().Get("letter")
+	if len(letter) != 1 || letter[0] < 'a' || letter[0] > 'z' {
+		return errBadRequest
+	}
+	var keep []string
+	for _, c := range p.Subcats {
+		if !strings.HasPrefix(c, letter) {
+			keep = append(keep, c)
+		}
+	}
+	p.Subcats = keep
+	counts, err := a.Store.Facets(r.Context(), p, letter)
+	if err != nil {
+		if errors.Is(err, store.ErrBadQuery) {
+			return apiErr(http.StatusBadRequest, "bad_query")
+		}
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"counts": counts})
+	return nil
+}
+
+func (a *API) typeCounts(w http.ResponseWriter, r *http.Request) error {
+	u := userFrom(r)
+	p := a.listParams(r, u)
+	p.Types, p.Subcats = nil, nil
+	if u.Can(auth.PermAdult) {
+		p.Adult = store.AdultInclude // the erotica category itself is always listed
+	}
+	counts, err := a.Store.TypeCounts(r.Context(), p)
+	if err != nil {
+		if errors.Is(err, store.ErrBadQuery) {
+			return apiErr(http.StatusBadRequest, "bad_query")
+		}
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"counts": counts})
+	return nil
+}
+
+func (a *API) posters(w http.ResponseWriter, r *http.Request) error {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	list, err := a.Store.Posters(r.Context(), q, 8, userFrom(r).Can(auth.PermAdult))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"posters": list})
+	return nil
+}
+
+func (a *API) loadSpot(r *http.Request) (*store.Detail, error) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return nil, err
+	}
+	u := userFrom(r)
+	d, err := a.Store.Get(r.Context(), id, u.ID, u.PrevVisit)
+	if err != nil {
+		return nil, err
+	}
+	if d.Adult && !u.Can(auth.PermAdult) {
+		return nil, errNotFound
+	}
+	return d, nil
+}
+
+func incognito(r *http.Request) bool { return r.Header.Get("X-Incognito") == "1" }
+
+func (a *API) spotDetail(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.loadSpot(r)
+	if err != nil {
+		return err
+	}
+	u := userFrom(r)
+	if !incognito(r) && prefBool(u, "track_views", true) {
+		_ = a.Store.MarkViewed(r.Context(), u.ID, d.ID)
+	}
+	more, _ := a.Store.List(r.Context(), store.ListParams{Poster: d.Poster, Limit: 6, Sort: "date", Adult: adultFor(u, d)})
+	var others []*store.Spot
+	if more != nil {
+		for _, s := range more.Spots {
+			if s.ID != d.ID && len(others) < 5 {
+				others = append(others, s)
+			}
+		}
+	}
+	app := a.Settings.Get()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"spot": d, "more_by_poster": others,
+		"client": app.Client.Type, "client_category": app.Client.Categories[d.TypeKey],
+		"groups": app.Groups,
+	})
+	return nil
+}
+
+func adultFor(u *auth.User, d *store.Detail) string {
+	if d.Adult && u.Can(auth.PermAdult) {
+		return store.AdultInclude
+	}
+	return store.AdultExclude
+}
+
+func (a *API) spotComments(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.loadSpot(r)
+	if err != nil {
+		return err
+	}
+	list, err := a.Store.Comments(r.Context(), d.MessageID, userFrom(r).ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"comments": list})
+	return nil
+}
+
+func (a *API) spotImage(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.loadSpot(r)
+	if err != nil {
+		return err
+	}
+	kind := cache.KindThumb
+	if r.URL.Query().Get("size") == "full" {
+		kind = cache.KindFull
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+	defer cancel()
+	b, err := a.Images.Get(ctx, d.ID, d.Image, kind)
+	if err != nil {
+		if errors.Is(err, images.ErrNoImage) {
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+			w.WriteHeader(http.StatusNotFound)
+			return nil
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusBadGateway)
+		return nil
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "private, max-age=604800")
+	_, _ = w.Write(b)
+	return nil
+}
+
+// nzbFile is the part of an NZB file needed for the file list.
+type nzbFile struct {
+	Subject  string `xml:"subject,attr"`
+	Segments []struct {
+		Bytes int64 `xml:"bytes,attr"`
+	} `xml:"segments>segment"`
+}
+
+func fileName(subject string) string {
+	if i := strings.Index(subject, `"`); i >= 0 {
+		if j := strings.Index(subject[i+1:], `"`); j > 0 {
+			return subject[i+1 : i+1+j]
+		}
+	}
+	return subject
+}
+
+// spotFiles reads the file list from the NZB (fetched once, then cached).
+func (a *API) spotFiles(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.loadSpot(r)
+	if err != nil {
+		return err
+	}
+	if r.URL.Query().Get("fetch") != "1" && !a.Cache.Has(r.Context(), d.ID, cache.KindNZB) {
+		writeJSON(w, http.StatusOK, map[string]any{"files": nil, "cached": false})
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	nzb, err := a.Downloads.NZB(ctx, d)
+	if err != nil {
+		return nzbErr(err)
+	}
+	var doc struct {
+		Files []nzbFile `xml:"file"`
+	}
+	dec := xml.NewDecoder(strings.NewReader(string(nzb)))
+	dec.Strict = false
+	if err := dec.Decode(&doc); err != nil {
+		return apiErr(http.StatusBadGateway, "nzb_invalid")
+	}
+	type file struct {
+		Name     string `json:"name"`
+		Bytes    int64  `json:"bytes"`
+		Segments int    `json:"segments"`
+	}
+	out := []file{}
+	for _, f := range doc.Files {
+		var b int64
+		for _, s := range f.Segments {
+			b += s.Bytes
+		}
+		out = append(out, file{Name: fileName(f.Subject), Bytes: b, Segments: len(f.Segments)})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	writeJSON(w, http.StatusOK, map[string]any{"files": out, "cached": true})
+	return nil
+}
+
+func nzbErr(err error) error {
+	switch {
+	case errors.Is(err, downloads.ErrNoNZB):
+		return apiErr(http.StatusNotFound, "nzb_unavailable")
+	case errors.Is(err, context.DeadlineExceeded):
+		return apiErr(http.StatusGatewayTimeout, "usenet_timeout")
+	}
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	return &Error{Status: http.StatusBadGateway, Code: "usenet_error", Message: err.Error()}
+}
+
+func (a *API) spotNZB(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.loadSpot(r)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	nzb, err := a.Downloads.NZB(ctx, d)
+	if err != nil {
+		return nzbErr(err)
+	}
+	u := userFrom(r)
+	if !incognito(r) && r.URL.Query().Get("incognito") != "1" && prefBool(u, "track_downloads", true) {
+		a.Downloads.RecordFile(r.Context(), u.ID, d)
+	}
+	name := downloads.DefaultName(d)
+	w.Header().Set("Content-Type", "application/x-nzb")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.nzb"`, strings.NewReplacer(`"`, "", "\n", "", "\r", "").Replace(name)))
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(nzb)
+	return nil
+}
+
+func (a *API) favoriteOn(w http.ResponseWriter, r *http.Request) error {
+	d, err := a.loadSpot(r)
+	if err != nil {
+		return err
+	}
+	if err := a.Store.SetFavorite(r.Context(), userFrom(r).ID, d.ID, true); err != nil {
+		return err
+	}
+	return ok(w)
+}
+
+func (a *API) favoriteOff(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.Store.SetFavorite(r.Context(), userFrom(r).ID, id, false); err != nil {
+		return err
+	}
+	return ok(w)
+}
+
+func (a *API) download(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Name      string `json:"name"`
+		Category  string `json:"category"`
+		Incognito bool   `json:"incognito"`
+	}
+	if err := decode(r, &req); err != nil {
+		return err
+	}
+	d, err := a.loadSpot(r)
+	if err != nil {
+		return err
+	}
+	u := userFrom(r)
+	if req.Incognito && !u.Can(auth.PermIncognito) {
+		return errForbidden
+	}
+	if len(req.Name) > 250 || len(req.Category) > 100 {
+		return errBadRequest
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	inc := req.Incognito || !prefBool(u, "track_downloads", true)
+	dl, err := a.Downloads.Send(ctx, downloads.Request{UserID: u.ID, Spot: d, Name: strings.TrimSpace(req.Name), Category: strings.TrimSpace(req.Category), Incognito: inc})
+	if err != nil {
+		switch {
+		case errors.Is(err, downloads.ErrNoClient):
+			return apiErr(http.StatusConflict, "no_client")
+		case errors.Is(err, downloads.ErrClientAuth):
+			return apiErr(http.StatusBadGateway, "client_auth")
+		case errors.Is(err, downloads.ErrClientDown):
+			return &Error{Status: http.StatusBadGateway, Code: "client_down", Message: err.Error()}
+		}
+		return nzbErr(err)
+	}
+	if !inc {
+		_ = a.Store.MarkViewed(r.Context(), u.ID, d.ID)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"download": dl, "incognito": inc})
+	return nil
+}
+
+// Hub types.
+const (
+	EventRetrieve      = "retrieve"
+	EventRetrieveAdmin = "retrieve_admin"
+	EventDownload      = "download"
+)
+
+// PublishDownload sends a download update to its user.
+func (a *API) PublishDownload(userID int64, d *store.Download) {
+	a.Hub.Publish(eventFor(EventDownload, userID, d), "")
+}
+
+var _ = sql.ErrNoRows
+var _ = strconv.Itoa

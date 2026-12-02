@@ -51,6 +51,8 @@ type ListParams struct {
 	OnlyNew   bool
 	Favorites bool
 	MinID     int64 // only spots with id > MinID
+	// ExcludeViewedBy hides spots this user has opened (0 = off).
+	ExcludeViewedBy int64
 
 	Sort   string // relevance | date | size | comments | rating | title
 	Asc    bool
@@ -301,6 +303,9 @@ func (b *builder) filters(p ListParams, q search.Query) {
 	if p.OnlyNew && p.NewSince > 0 {
 		b.add(`s.added_at > ? AND s.stamp > ?`, p.NewSince, p.NewSince-newGrace)
 	}
+	if p.ExcludeViewedBy > 0 {
+		b.add(`s.id NOT IN (SELECT spot_id FROM views WHERE user_id = ?)`, p.ExcludeViewedBy)
+	}
 	if p.Favorites && p.UserID > 0 {
 		b.add(`s.id IN (SELECT spot_id FROM favorites WHERE user_id = ?)`, p.UserID)
 	}
@@ -335,18 +340,117 @@ func (b *builder) whereSQL() string {
 	return " WHERE " + strings.Join(b.where, " AND ")
 }
 
+// conditions builds the WHERE clause of a listing.
+func conditions(p ListParams) (*builder, search.Query) {
+	q := search.Parse(p.Query)
+	b := &builder{}
+	b.textConditions(q, p.Fields)
+	b.filters(p, q)
+	return b, q
+}
+
+// FacetCount is a code with its number of spots.
+type FacetCount struct {
+	Code  string `json:"code"`
+	Count int64  `json:"count"`
+}
+
+// Facets counts the subcategory codes of one letter within the results.
+func (s *Store) Facets(ctx context.Context, p ListParams, letter string) ([]FacetCount, error) {
+	b, _ := conditions(p)
+	where := b.whereSQL()
+	if where == "" {
+		where = " WHERE 1"
+	}
+	q := `SELECT ss.code, count(*) FROM spot_subcats ss JOIN spots s ON s.id = ss.spot_id` + where + ` AND ss.code GLOB ? GROUP BY ss.code ORDER BY count(*) DESC`
+	args := append(b.args, letter+"[0-9]*")
+	rows, err := s.DB.R.QueryContext(ctx, q, args...)
+	if err != nil {
+		if isFTSError(err) {
+			return nil, ErrBadQuery
+		}
+		return nil, err
+	}
+	defer rows.Close()
+	out := []FacetCount{}
+	for rows.Next() {
+		var f FacetCount
+		if err := rows.Scan(&f.Code, &f.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+// TypeCounts counts the results per type key.
+func (s *Store) TypeCounts(ctx context.Context, p ListParams) (map[string]int64, error) {
+	b, _ := conditions(p)
+	rows, err := s.DB.R.QueryContext(ctx, `SELECT s.category, s.subcat_z, count(*) FROM spots s`+b.whereSQL()+` GROUP BY s.category, s.subcat_z`, b.args...)
+	if err != nil {
+		if isFTSError(err) {
+			return nil, ErrBadQuery
+		}
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var cat int
+		var z string
+		var n int64
+		if err := rows.Scan(&cat, &z, &n); err != nil {
+			return nil, err
+		}
+		out[typeKey(cat, z)] += n
+	}
+	return out, rows.Err()
+}
+
+// PosterCount is a poster with the number of spots.
+type PosterCount struct {
+	Poster   string `json:"poster"`
+	Spots    int64  `json:"spots"`
+	Verified bool   `json:"verified"`
+}
+
+// Posters suggests posters whose name starts with prefix.
+func (s *Store) Posters(ctx context.Context, prefix string, limit int, adult bool) ([]PosterCount, error) {
+	out := []PosterCount{}
+	if prefix == "" {
+		return out, nil
+	}
+	adultCond := " AND adult = 0"
+	if adult {
+		adultCond = ""
+	}
+	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix)
+	rows, err := s.DB.R.QueryContext(ctx, `SELECT poster, count(*), max(verified) FROM spots WHERE poster LIKE ? ESCAPE '\'`+adultCond+` GROUP BY poster COLLATE NOCASE ORDER BY count(*) DESC LIMIT ?`, esc+"%", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pc PosterCount
+		var v int
+		if err := rows.Scan(&pc.Poster, &pc.Spots, &v); err != nil {
+			return nil, err
+		}
+		pc.Verified = v != 0
+		out = append(out, pc)
+	}
+	return out, rows.Err()
+}
+
 // List returns spots for the parameters.
 func (s *Store) List(ctx context.Context, p ListParams) (*ListResult, error) {
-	q := search.Parse(p.Query)
 	if p.Limit <= 0 || p.Limit > 500 {
 		p.Limit = 50
 	}
 	if p.Offset < 0 {
 		p.Offset = 0
 	}
-	var b builder
-	b.textConditions(q, p.Fields)
-	b.filters(p, q)
+	b, q := conditions(p)
 
 	order := "s.stamp DESC, s.id DESC"
 	dir := "DESC"
