@@ -228,7 +228,7 @@ func (a *API) spotDetail(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	u := userFrom(r)
-	if !incognito(r) && prefBool(u, "track_views", true) {
+	if !incognito(r) && r.URL.Query().Get("preview") != "1" && prefBool(u, "track_views", true) {
 		_ = a.Store.MarkViewed(r.Context(), u.ID, d.ID)
 	}
 	more, _ := a.Store.List(r.Context(), store.ListParams{Poster: d.Poster, Limit: 6, Sort: "date", Adult: adultFor(u, d)})

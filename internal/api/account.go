@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -34,6 +35,17 @@ func (a *API) bootstrap(w http.ResponseWriter, r *http.Request) error {
 	if u := userFrom(r); u != nil {
 		out["user"] = userJSON{u, u.Can(auth.PermAdmin)}
 		out["csrf"] = sessionFrom(r).CSRF
+		out["client"] = app.Client.Type
+		var cats []string
+		seen := map[string]bool{}
+		for _, c := range app.Client.Categories {
+			if c != "" && !seen[c] {
+				seen[c] = true
+				cats = append(cats, c)
+			}
+		}
+		sort.Strings(cats)
+		out["client_categories"] = cats
 	}
 	writeJSON(w, http.StatusOK, out)
 	return nil

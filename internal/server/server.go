@@ -105,6 +105,16 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+// Flush passes flushes through (live updates over SSE need it).
+func (s *statusRecorder) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap lets http.ResponseController reach the underlying writer.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 // logRequests logs method, path, status and duration. It never logs query
 // strings, so API keys and search terms do not end up in the logs.
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
@@ -116,6 +126,32 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		log.Info("request", "method", r.Method, "path", r.URL.Path, "status", rec.status, "duration", time.Since(start).Round(time.Millisecond))
+		log.Info("request", "method", r.Method, "path", redactPath(r.URL.Path), "status", rec.status, "duration", time.Since(start).Round(time.Millisecond))
 	})
+}
+
+// redactPath keeps IDs and one-time tokens out of the logs (incognito
+// promises that no spot IDs are logged).
+func redactPath(p string) string {
+	parts := strings.Split(p, "/")
+	for i, s := range parts {
+		if s == "" {
+			continue
+		}
+		if i > 0 && parts[i-1] == "link" {
+			parts[i] = ":token"
+			continue
+		}
+		digits := true
+		for _, c := range s {
+			if c < '0' || c > '9' {
+				digits = false
+				break
+			}
+		}
+		if digits {
+			parts[i] = ":id"
+		}
+	}
+	return strings.Join(parts, "/")
 }

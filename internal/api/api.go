@@ -157,6 +157,7 @@ func (a *API) Routes() http.Handler {
 
 	// Account.
 	user("GET /api/v1/me", "", a.me)
+	user("GET /api/v1/me/badges", "", a.badges)
 	user("PUT /api/v1/me/prefs", "", a.setPrefs)
 	user("PUT /api/v1/me/password", "", a.changePassword)
 	user("GET /api/v1/me/apikey", auth.PermAPI, a.apiKeyInfo)

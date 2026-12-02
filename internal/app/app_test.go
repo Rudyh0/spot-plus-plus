@@ -374,6 +374,25 @@ func TestEndToEndAPI(t *testing.T) {
 		t.Fatalf("arr test %v", arr)
 	}
 
+	// Live updates arrive over SSE (the last retrieve state is replayed).
+	req, _ := http.NewRequest("GET", ts.URL+"/api/v1/events", nil)
+	ctxEv, cancelEv := context.WithTimeout(ctx, 10*time.Second)
+	defer cancelEv()
+	evResp, err := c.http.Do(req.WithContext(ctxEv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 4096)
+	got := ""
+	for !strings.Contains(got, "event: retrieve") {
+		n, err := evResp.Body.Read(buf)
+		if err != nil {
+			t.Fatalf("events: %v (got %q)", err, got)
+		}
+		got += string(buf[:n])
+	}
+	evResp.Body.Close()
+
 	// Logout ends the session.
 	c.do("POST", "/api/v1/auth/logout", nil, nil)
 	if st := c.do("GET", "/api/v1/me", nil, &e); st != 401 {

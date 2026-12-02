@@ -89,3 +89,28 @@ func TestLogsNeverContainQueryStrings(t *testing.T) {
 		t.Fatalf("query string leaked into logs: %s", logs.String())
 	}
 }
+
+func TestRedactPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"/api/v1/spots/123/image": "/api/v1/spots/:id/image",
+		"/link/abcDEF_12":         "/link/:token",
+		"/api/v1/auth/link/xyz":   "/api/v1/auth/link/:token",
+		"/browse":                 "/browse",
+	} {
+		if got := redactPath(in); got != want {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+}
+
+func TestFlusherPassesThrough(t *testing.T) {
+	var flushed bool
+	h := New(slog.New(slog.NewTextHandler(io.Discard, nil)), Routes{API: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, flushed = w.(http.Flusher)
+	})})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/events", nil))
+	if !flushed {
+		t.Fatal("response writer does not implement http.Flusher")
+	}
+}

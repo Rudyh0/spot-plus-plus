@@ -1,0 +1,239 @@
+// Global app state.
+import { get, post, put, setCSRF, setIncognitoHeader } from './api'
+import { i18n } from './i18n.svelte'
+import type { Bootstrap, Catalog, Prefs, Progress, RetrieveSummary, SavedSearch, User } from './types'
+
+export interface Toast {
+  id: number
+  text: string
+  action?: { label: string; run: () => void }
+  kind?: 'ok' | 'bad'
+}
+
+export const app = $state({
+  boot: null as Bootstrap | null,
+  user: null as User | null,
+  catalog: null as Catalog | null,
+  incognito: false,
+  toasts: [] as Toast[],
+  badges: { types: {} as Record<string, number>, favorites: 0, downloads_active: 0 },
+  savedNew: 0,
+  retrieve: {} as Record<string, RetrieveSummary | null>,
+  retrieveAdmin: {} as Record<string, Progress | null>,
+  nextRun: 0,
+  lastSuccess: 0,
+  lastSuccessSpots: 0,
+  connected: false,
+})
+
+let toastID = 0
+export function toast(text: string, opts: { action?: Toast['action']; kind?: Toast['kind'] } = {}) {
+  const t: Toast = { id: ++toastID, text, ...opts }
+  app.toasts.push(t)
+  setTimeout(() => {
+    const i = app.toasts.findIndex((x) => x.id === t.id)
+    if (i >= 0) app.toasts.splice(i, 1)
+  }, 4200)
+}
+
+export function can(perm: string): boolean {
+  return !!app.user && !app.user.disabled && !!app.user.perms[perm]
+}
+
+export function pref<K extends keyof Prefs>(key: K, def: NonNullable<Prefs[K]>): NonNullable<Prefs[K]> {
+  const v = app.user?.prefs?.[key]
+  return (v === undefined || v === null ? def : v) as NonNullable<Prefs[K]>
+}
+
+export async function setPrefs(p: Partial<Prefs>) {
+  if (!app.user) return
+  Object.assign(app.user.prefs, p)
+  applyTheme()
+  const u = await put<User>('/me/prefs', p)
+  app.user = u
+  applyTheme()
+}
+
+export function applyTheme() {
+  const theme = pref('theme', 'dark')
+  let mode = theme
+  if (theme === 'system') mode = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+  document.body.dataset.mode = mode
+  if (app.user?.prefs?.language) i18n.lang = app.user.prefs.language
+}
+
+export async function loadBoot() {
+  const b = await get<Bootstrap>('/bootstrap')
+  app.boot = b
+  app.user = b.user
+  setCSRF(b.csrf || '')
+  i18n.lang = b.user?.prefs?.language || b.language || 'nl'
+  applyTheme()
+  if (b.user) await afterLogin()
+}
+
+export async function afterLogin() {
+  if (!app.catalog) app.catalog = await get<Catalog>('/catalog')
+  void refreshBadges()
+  void refreshRetrieve()
+  void refreshSaved()
+  connectEvents()
+}
+
+export function setSession(user: User, csrf: string) {
+  app.user = user
+  setCSRF(csrf)
+  if (app.boot) app.boot.user = user
+  applyTheme()
+}
+
+export async function refreshBadges() {
+  try {
+    const b = await get<typeof app.badges>('/me/badges')
+    app.badges = { types: b.types || {}, favorites: b.favorites || 0, downloads_active: b.downloads_active || 0 }
+  } catch {
+    /* shown on the next refresh */
+  }
+}
+
+export async function refreshSaved() {
+  if (!can('view')) return
+  try {
+    const r = await get<{ searches: SavedSearch[] }>('/searches')
+    app.savedNew = r.searches.reduce((a, s) => a + (s.new_count || 0), 0)
+  } catch {
+    /* ignore */
+  }
+}
+
+interface RetrieveStatus {
+  next_run: number
+  last_success: number
+  last_success_spots?: number
+  initial: (Progress & RetrieveSummary) | null
+  update: (Progress & RetrieveSummary) | null
+  backfill: (Progress & RetrieveSummary) | null
+}
+
+export async function refreshRetrieve() {
+  try {
+    const r = await get<RetrieveStatus>('/retrieve')
+    app.nextRun = r.next_run
+    app.lastSuccess = r.last_success
+    app.lastSuccessSpots = r.last_success_spots || 0
+    for (const k of ['initial', 'update', 'backfill'] as const) {
+      app.retrieve[k] = r[k]
+      if (app.user?.admin) app.retrieveAdmin[k] = r[k] as Progress | null
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+export function setIncognito(on: boolean) {
+  app.incognito = on
+  setIncognitoHeader(on)
+}
+
+// --- Live updates -------------------------------------------------------------
+
+type Listener = (type: string, data: unknown) => void
+const listeners = new Set<Listener>()
+export function onEvent(fn: Listener): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+
+let es: EventSource | null = null
+let watchDownloads = false
+
+export function connectEvents(downloads = watchDownloads) {
+  watchDownloads = downloads
+  if (es) es.close()
+  es = new EventSource('/api/v1/events' + (downloads ? '?downloads=1' : ''))
+  es.onopen = () => (app.connected = true)
+  es.onerror = () => (app.connected = false)
+  const handle = (type: string) => (ev: MessageEvent) => {
+    let data: unknown
+    try {
+      data = JSON.parse(ev.data)
+    } catch {
+      return
+    }
+    if (type === 'retrieve') {
+      const s = data as RetrieveSummary
+      const prev = app.retrieve[s.kind]
+      app.retrieve[s.kind] = s
+      if (prev && prev.status === 'running' && s.status !== 'running') {
+        void refreshRetrieve()
+        void refreshBadges()
+        void refreshSaved()
+      }
+    }
+    if (type === 'retrieve_admin') {
+      const p = data as Progress
+      app.retrieveAdmin[p.kind] = p
+    }
+    if (type === 'download') void refreshBadges()
+    listeners.forEach((l) => l(type, data))
+  }
+  for (const t of ['retrieve', 'retrieve_admin', 'download']) es.addEventListener(t, handle(t) as EventListener)
+}
+
+export function disconnectEvents() {
+  es?.close()
+  es = null
+}
+
+export async function logout() {
+  try {
+    await post('/auth/logout')
+  } catch {
+    /* the session may already be gone */
+  }
+  disconnectEvents()
+  app.user = null
+  if (app.boot) app.boot.user = null
+  setCSRF('')
+  setIncognito(false)
+}
+
+// --- Catalog helpers --------------------------------------------------------------
+
+export function lang(o: { nl: string; en: string }): string {
+  return i18n.lang === 'en' ? o.en : o.nl
+}
+
+/** Label of a type key ("0z1" → "Serie"). */
+export function typeLabel(key: string): string {
+  const c = app.catalog?.categories
+  if (!c) return key
+  const cat = c[+key[0]]
+  if (!cat) return key
+  if (key.length === 1) return lang(cat)
+  const ty = cat.types.find((x) => x.code === key.slice(1))
+  return ty ? lang(ty) : lang(cat)
+}
+
+/** Name of a subcategory code within a head category. */
+export function codeName(cat: number, code: string): string {
+  const hc = app.catalog?.categories[cat]
+  if (!hc) return code
+  for (const f of hc.fields) {
+    const o = f.options.find((x) => x.code === code)
+    if (o) return lang(o)
+  }
+  return code
+}
+
+/** Type keys of the browse tree. */
+export function treeTypes(cat: number): string[] {
+  const hc = app.catalog?.categories[cat]
+  if (!hc) return []
+  if (cat >= 2) return [String(cat)]
+  return hc.types.map((t) => cat + t.code)
+}
+
+export function newznabName(id: number): string {
+  return app.catalog?.newznab.find((n) => n.ID === id)?.Name || String(id)
+}

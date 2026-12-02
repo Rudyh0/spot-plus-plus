@@ -1,0 +1,467 @@
+{
+  "common": {
+    "apply": "Apply", "cancel": "Cancel", "change": "Change", "clear": "Clear", "close": "Close",
+    "copied": "Copied", "copy": "Copy", "copy_failed": "This browser does not allow copying; select the text and copy it yourself",
+    "delete": "Delete", "details": "Details", "done": "Done", "edit": "Edit", "less": "Less", "loading": "Loading…",
+    "manage": "Manage", "more": "More", "next": "Next", "none": "None", "not_set": "Not set", "on": "On",
+    "previous": "Back", "retry": "Retry", "save": "Save", "skip": "Skip", "stored": "Stored (not shown)",
+    "undo": "Undo", "view": "View"
+  },
+  "date": {
+    "ago": "ago", "just_now": "just now", "minutes": "{n} min", "today": "today", "yesterday": "yesterday",
+    "months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
+  },
+  "nav": {
+    "main": "Main navigation", "overview": "Overview", "browse": "Browse", "favorites": "Favorites", "searches": "Searches",
+    "saved_short": "Saved", "downloads": "Downloads", "history": "History", "users": "Users", "arr": "Arr & API",
+    "settings": "Settings", "help": "Help", "categories": "Categories", "more": "More", "home_label": "Spot++ overview",
+    "active": "{count} active"
+  },
+  "tree": { "all_platforms": "All platforms" },
+  "menu": {
+    "account": "Account menu", "preferences": "Preferences", "password": "Change password", "light": "Light mode",
+    "dark": "Dark mode", "logout": "Log out"
+  },
+  "roles": { "admin": "Administrator", "user": "User", "readonly": "Read only", "api": "API only" },
+  "perms": {
+    "view": "View and search spots", "download": "Download and save NZBs", "comment": "Post comments and reports",
+    "incognito": "Incognito mode", "api": "Own API key (Newznab)", "adult": "Show erotica (category and search)",
+    "admin": "Manage settings and users"
+  },
+  "typekeys": {
+    "0z0": "Movies", "0z1": "Series", "0z2": "Books", "0z3": "Erotica", "0z4": "Pictures", "1z0": "Albums", "1z1": "Live sets",
+    "1z2": "Podcasts", "1z3": "Audiobooks", "2": "Games", "3": "Applications"
+  },
+  "login": {
+    "title": "Log in", "welcome": "Welcome back. Log in to continue.", "username": "Username", "password": "Password",
+    "remember": "Stay logged in on this device", "submit": "Log in", "fill_password": "Enter your password.",
+    "invalid": "Username or password is incorrect. {count} attempts left.",
+    "invalid_one": "Username or password is incorrect. 1 attempt left.",
+    "invalid_other": "Username or password is incorrect. {count} attempts left.",
+    "forgot": "Forgot your password? Ask your administrator for a reset link. Spot++ does not send e-mail."
+  },
+  "link": {
+    "welcome": "Welcome, {name}", "reset_title": "Choose a new password", "text": "Choose a password for the account {username}.",
+    "submit": "Set password and log in", "invalid_title": "This link no longer works",
+    "invalid_text": "The link has expired or was already used. Ask your administrator for a new one."
+  },
+  "password": {
+    "title": "Change password", "current": "Current password", "new": "New password", "repeat": "Repeat password",
+    "hint": "At least 12 characters. Your other sessions will be logged out.", "hint_min": "At least 12 characters. A sentence of a few words works well.",
+    "changed": "Password changed · {count} other sessions logged out",
+    "changed_one": "Password changed · 1 other session logged out",
+    "changed_other": "Password changed · {count} other sessions logged out"
+  },
+  "incognito": {
+    "button": "Incognito", "button_on": "Incognito on", "button_title": "Incognito mode (Shift+I)",
+    "on": "Incognito mode on", "off": "Incognito mode off",
+    "banner": "Incognito: what you view and download is not added to your history. Your download client and Usenet provider still keep their own logs.",
+    "what": "What does this mean?", "info_title": "What does incognito do?", "info_intro": "Incognito keeps your activity out of Spot++. It does not make you anonymous.",
+    "info_not": "Spot++ does not store", "not1": "View history (which spots you open)", "not2": "Download history and download names",
+    "not3": "Searches in your recent searches", "not4": "Titles or spot IDs in the server logs",
+    "info_yes": "Still needed or outside Spot++", "yes1": "The job sent to SABnzbd/NZBGet, in memory only and without a title",
+    "yes2": "An anonymous counter for rate limiting", "yes3": "The history of your download client itself",
+    "yes4": "Logs of your Usenet provider and any reverse proxy"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts", "search": "Search", "next_prev": "Next / previous spot", "open": "Open spot", "space": "Space",
+    "preview": "Quick preview", "download": "Download", "favorite": "Toggle favorite", "go_overview": "Go to overview",
+    "go_browse": "Go to browse", "go_searches": "Go to searches", "go_downloads": "Go to downloads", "incognito": "Toggle incognito",
+    "close": "Close", "this": "This overview", "hint": "Shortcuts can be switched off in your preferences."
+  },
+  "search": {
+    "label": "Search spots", "global_placeholder": "Search spots, posters or categories", "placeholder": "Search spots",
+    "in": "Search in: {fields}", "fields_title": "Search in these fields", "fields_hint": "A spot only appears in the results when every search word literally occurs in one of these fields.",
+    "save_default": "Keep as default", "fields_saved": "Search fields kept as default", "reset_fields": "Back to my default",
+    "recent": "Recent searches", "saved": "Saved", "sug_hint": "↑↓ choose · Enter search · Esc close",
+    "fields": { "title": "Title", "poster": "Poster", "tag": "Tag", "description": "Description", "release": "Release name", "comments": "Comments" }
+  },
+  "syntax": {
+    "button": "Search syntax", "title": "Search syntax",
+    "intro": "Spot++ only shows spots in which all your search words literally occur, in the fields you choose (the title by default). Words of four or more characters may be part of a longer word: \"gas\" does not find Spangas, \"pangas\" does. With zero results Spot++ suggests a spelling, but it never shows results without your search word.",
+    "all": "All words must occur", "phrase": "Exact phrase", "not": "Exclude a word", "poster": "Only spots by this poster",
+    "cat": "Only this category", "size": "Size larger or smaller than", "fields_hint": "With \"Search in\" next to the search box you can also choose the poster, tag, description, release name or comments."
+  },
+  "browse": {
+    "category": "Category", "all_categories": "All categories", "choose_category": "Choose a category first; these codes differ per category.",
+    "no_values": "No values within the current results.", "facet": { "a": "Format", "b": "Source", "c": "Language", "d": "Genre" },
+    "size": "Size", "min_gb": "Min (GB)", "max_gb": "Max (GB)", "date": "Date", "posted": "Posted", "poster": "Poster",
+    "poster_is": "Poster: {name}", "poster_name": "Name of the poster", "poster_spots": "{count} spots", "any_poster": "Any poster",
+    "all_filters": "All filters", "remove_filter": "Remove filter {name}", "clear_filters": "Clear filters", "clear_all": "Clear all",
+    "only_verified": "Only verified posters", "only_unseen": "Only unread", "hide_seen": "Hide spots I already opened",
+    "only_new": "New since last visit", "only_new_long": "Only new since my last visit", "other": "Other",
+    "adult_toggle": "Also show erotica without a search term", "adult_toggle_hint": "It always appears in searches and in the Erotica category. Off by default in the overview and general lists.",
+    "results": "results", "results_one": "result", "results_other": "results", "for": "for “{q}”", "sort": "Sort", "view": "View",
+    "sorts": { "relevance": "Relevance", "date": "Newest first", "size": "Largest first", "comments": "Most comments" },
+    "sizes": { "any": "Any size", "s": "Smaller than 1 GB", "m": "1 – 5 GB", "l": "5 – 15 GB", "xl": "Larger than 15 GB" },
+    "ages": { "all": "Any time", "24h": "Last 24 hours", "7d": "Last 7 days", "30d": "Last 30 days", "1y": "Last year" },
+    "empty_q": "No spots containing “{q}”", "empty_q_text": "Spot++ only shows spots in which all your search words really occur. Searched in: {fields}.",
+    "empty_f": "No spots with these filters", "empty_f_text": "Try removing a filter.", "did_you_mean": "Did you mean “{q}”?",
+    "more_fields": "Search more fields", "col_spot": "Spot", "col_size": "Size", "col_posted": "Posted", "load_more": "Load more",
+    "shown_of": "{shown} of {total}", "end": "End of the results", "live_hint": "Results update immediately", "show_results": "Show {count} results"
+  },
+  "spot": {
+    "new_since": "New since your last visit", "verified": "Signature verified", "verified_short": "Verified",
+    "snippet_in": "In {field}:", "reports": "{count} reports", "reports_one": "1 report", "reports_other": "{count} reports",
+    "preview": "Quick preview", "download": "Download", "favorite": "Favorite", "poster": "Poster", "posted": "Posted", "size": "Size",
+    "comments": "Comments", "avg_rating": "average {rating}", "full_page": "Full page", "files": "Files",
+    "files_v": "{count} · {par2} par2", "website": "Website", "back": "Back to results", "n_of": "{n} of {total}",
+    "prev": "Previous spot (k)", "next": "Next spot (j)", "not_found": "Spot not found", "reveal": "Click to show the image",
+    "download_incognito": "Download incognito", "to_client": "To {client}", "save_nzb": "Save NZB file",
+    "more_download": "More download options", "other_category": "Other category in {client}", "is_favorite": "Favorite",
+    "make_favorite": "Add to favorites", "arr_title": "How your Arr stack sees this spot", "recognized": "Recognized", "name_only": "Name only",
+    "release": "Release name", "category": "Category", "season": "Season", "episode": "episode", "full_season": "complete",
+    "year": "Year", "resolution": "Resolution", "arr_hint": "Derived from the spot when it was fetched. Radarr and Sonarr search on this through the Newznab API.",
+    "tab_desc": "Description", "tab_comments": "Comments", "tab_files": "Files", "tab_tech": "Technical",
+    "no_description": "This spot has no description.", "full_pending": "The description is fetched with the next retrieve.",
+    "full_unavailable": "The full spot is no longer on your Usenet server.", "more_by": "More by {poster}", "no_more": "No other spots"
+  },
+  "comments": {
+    "none": "No comments yet.", "unknown": "Unknown", "you": "You", "pending": "The text of this comment is fetched with the next retrieve.",
+    "post_title": "Post a comment", "placeholder": "How was the quality? Did it complete?", "rating": "Rating", "no_rating": "None",
+    "post": "Post", "posting": "Signing, computing hashcash and posting…", "posted": "Posted to Usenet.",
+    "signed": "Your comment is signed and posted to <span class=\"mono\">{group}</span> as <b>{name}</b>.", "anonymous": "Anonymous"
+  },
+  "files": {
+    "file": "File", "size": "Size", "segments": "Segments", "type": "Type", "from_nzb": "Read from the NZB. Spot++ keeps the NZB locally after the first time.",
+    "empty": "The NZB contains no files.", "not_cached": "The file list is in the NZB. Spot++ only fetches it when you ask.",
+    "fetch": "Fetch NZB and show files", "fetching": "Fetching NZB from Usenet…"
+  },
+  "tech": {
+    "nzb": "NZB segments", "image": "Image", "spotter": "Spotter ID", "verified": "RSA signature verified",
+    "not_verified": "not verified", "codes": "Category codes", "filename": "File name", "group": "Group", "fetched": "Fetched"
+  },
+  "report": {
+    "button": "Report", "title": "Report spot as spam",
+    "text": "Your report is signed and posted to <span class=\"mono\">free.willey</span>. With enough reports, Spotnet clients hide the spot.",
+    "reason": "Reason", "send": "Post report", "sent": "Report posted",
+    "reasons": { "spam": "Spam or advertising", "category": "Wrong category", "broken": "Incomplete or broken release", "other": "Other" }
+  },
+  "download": {
+    "title": "Download", "incognito_title": "Download incognito", "ask_text": "Under which name do you want to send this spot to {client}?",
+    "incognito_text": "This download does not appear in your download or view history. Do you want to send it to {client} under a different name?",
+    "keep_name": "Keep the original name", "rename": "Rename", "name": "Download name", "category": "Category",
+    "category_auto": "According to the category mapping", "send": "Send",
+    "incognito_note": "Spot++ only remembers in memory that there is a job, without a title. {client} keeps its own history with the download name.",
+    "sending": "Fetching the NZB and sending it to {client}…", "sent": "Sent to {client}", "sent_as": "Sent to {client} as “{name}”",
+    "sent_incognito": "Sent to {client} incognito"
+  },
+  "fav": { "added": "Added to favorites", "removed": "Removed from favorites" },
+  "retrieve": {
+    "started": "Retrieve started",
+    "card": {
+      "running": "Fetching spots…", "started_at": "Started at {time} · {conns} connections", "failed": "Retrieve failed",
+      "last_ok": "last successful: {time}", "retry": "Retry", "last": "Last retrieve {time}", "none": "No retrieve yet",
+      "added": "{count} new spots", "added_one": "1 new spot", "added_other": "{count} new spots",
+      "next": "next at {time}", "manual": "manual only", "backfill": "Filling in older spots · {percent}%", "now": "Fetch now"
+    },
+    "errors": {
+      "auth": "The server rejected the login", "too_many": "The server refused the connection (too many connections)",
+      "timeout": "Timeout: the server did not answer in time", "connect": "No connection to the server", "server": "Error message from the server",
+      "no_server": "No news server is configured", "internal": "Internal error", "no_group": "The newsgroup does not exist on this server"
+    },
+    "trigger": { "setup": "installation", "manual": "manual", "schedule": "scheduled" }
+  },
+  "overview": {
+    "in_index": "{count} spots in your index", "new_since": "New since your last visit", "last_visit": "Last visit: {when}",
+    "first_visit": "First visit", "first_visit_text": "From your next visit you will see here what has been added since.",
+    "nothing_new": "Nothing new since your last visit.", "new": "new", "latest": "Newest spots", "view_all": "View all",
+    "no_spots": "No spots yet.", "status": "Status", "action_needed": "Action needed", "all_ok": "All good", "retrieve": "Retrieve",
+    "retrieve_failed": "Last attempt failed at {time}: {reason}", "retrieve_ok": "Last at {time}, {count} new", "now": "Now",
+    "client_queue": "{count} downloads active", "newznab": "Newznab API", "api_today": "{count} requests today",
+    "backfill": "Filling in older spots", "backfill_running": "Running · {percent}%", "backfill_done": "Done", "backfill_paused": "Paused",
+    "manage": "Manage", "all": "All", "no_downloads": "No active downloads", "continue": "Continue browsing"
+  },
+  "downloads": {
+    "intro": "Everything you sent to {client}. Progress comes from the {client} API.", "intro_none": "NZBs you saved.",
+    "clear": "Clear history", "clear_title": "Clear download history?", "clear_text": "Completed and failed items are removed from Spot++. Running downloads stay and continue in your download client.",
+    "cleared": "History cleared · active downloads kept", "tabs": { "all": "All", "active": "Active", "completed": "Completed", "failed": "Failed" },
+    "no_incognito": "Incognito downloads never appear here.", "as_file": "NZB file", "category": "category",
+    "post_hint": "Verifying, repairing or unpacking", "queued_hint": "Waiting in the download client's queue", "remove": "Remove from history",
+    "removed": "Removed from history", "empty": "Nothing to show", "empty_text": "There are no downloads in this list.",
+    "incognito_title": "Incognito jobs", "incognito_hint": "In memory only, without a title; gone after logging out or a restart", "incognito_item": "Job from {time}",
+    "status": { "queued": "Queued", "downloading": "Downloading", "postprocessing": "Post-processing", "completed": "Completed", "failed": "Failed", "sent": "Saved" }
+  },
+  "history": {
+    "intro": "Spots you opened. Only you can see this.", "track": "Keep track", "clear": "Clear all",
+    "clear_title": "Clear view history?", "clear_text": "All spots in your history are removed. This cannot be undone.", "cleared": "History cleared",
+    "off": "Tracking is off. Spots you open are not added here.", "empty": "No history yet",
+    "empty_text": "Spots you open appear here, except in incognito mode.", "remove": "Remove from history",
+    "today": "Today", "yesterday": "Yesterday", "earlier": "Earlier"
+  },
+  "favorites": {
+    "intro": "{count} spots · only visible to you", "grid": "Grid", "list": "List", "remove": "Remove from favorites", "empty": "No favorites yet",
+    "empty_text": "Press <span class=\"kbd\">f</span> or the star on a spot to keep it here."
+  },
+  "saved": {
+    "title": "Saved searches", "intro": "Combinations of search terms and filters you use often.", "new_search": "New search",
+    "save": "Save search", "name": "Name", "contains": "Contains", "no_filters": "No filters", "default_name": "My search",
+    "saved": "“{name}” saved", "new": "{count} new", "nothing_new": "Nothing new", "none_short": "No saved searches yet.",
+    "last_run": "Last opened {when}", "run": "Run", "up": "Move up", "down": "Move down", "edit": "Edit search", "query": "Search terms",
+    "query_ph": "For example: 2160p -cam", "filters": "Filters", "adjust": "Adjust filters in the spot browser", "updated": "Search updated",
+    "delete_title": "Delete “{name}”?", "delete_text": "The search is removed. The spots themselves stay.", "deleted": "Search deleted",
+    "empty": "Nothing saved yet", "empty_text": "Search or filter in the spot browser and choose “Save search”.", "max_age": "Last {count} days"
+  },
+  "settings": {
+    "intro": "Your personal preferences.", "intro_admin": "Your personal preferences and the settings of this installation.",
+    "personal": "Personal", "admin": "Administration", "saved": "Saved",
+    "tabs": { "general": "General", "privacy": "Privacy", "server": "Spotnet server", "retrieve": "Retrieve & connections", "client": "Download client", "images": "Images & cache", "security": "Security", "storage": "Storage & backup", "about": "About Spot++" },
+    "undecryptable": "These secrets cannot be read with the current key and must be entered again: {names}",
+    "display": "Display", "language": "Language", "language_d": "Language of menus and messages", "theme": "Theme",
+    "themes": { "dark": "Dark", "light": "Light", "system": "System" },
+    "density": "Result density", "density_d": "Comfortable shows chips with format and language; compact fits more rows on screen",
+    "density_comfy": "Comfortable", "density_dense": "Compact", "sort": "Default sort order",
+    "search_fields": "Default search fields", "search_fields_d": "Where Spot++ searches when you choose nothing else. Every search word must literally occur in one of these fields.",
+    "shortcuts": "Keyboard shortcuts", "shortcuts_d": "For example / to search and j/k to move through results",
+    "adult": "Erotica", "adult_overview": "Show in the overview and general lists", "adult_overview_d": "It always appears in searches and in the Erotica category",
+    "blur": "Blur images", "blur_d": "Until you click them on the spot page", "account": "Account", "password": "Password",
+    "password_changed": "Last changed {date}", "apikey": "My API key", "apikey_d": "For your own Arr apps",
+    "history": "History", "track_views": "Keep view history", "track_views_d": "Which spots you opened",
+    "track_downloads": "Keep download history", "track_downloads_d": "Off: downloads still go to your client, but Spot++ does not keep them",
+    "dim_seen": "Mark read spots", "dim_seen_d": "Spots you opened are dimmed in lists",
+    "recent": "Recent searches", "recent_d": "The last five searches below the search box", "recent_cleared": "Recent searches cleared",
+    "ask_name": "Always ask for a download name", "ask_name_d": "In incognito Spot++ always asks; here you switch it on outside incognito as well",
+    "incognito_info": "Explanation", "incognito_info_d": "What Spot++ does and does not store in incognito",
+    "secret_hint": "Stored encrypted; never sent back to the browser. Leave empty to keep it.",
+    "unlimited": "Unlimited",
+    "every": { "5": "Every 5 minutes", "15": "Every 15 minutes", "30": "Every 30 minutes", "60": "Every hour", "0": "Manual only" },
+    "retention": { "0": "Never delete", "730": "After 2 years", "365": "After 1 year", "180": "After 6 months" },
+    "server": {
+      "title": "Usenet provider", "port_tls": "Port and encryption", "groups": "Newsgroups", "groups_d": "Spots, comments, reports and NZBs",
+      "post_login": "Login for posting", "test_ok": "Connection OK", "test_post": "Test posting server"
+    },
+    "retrieve": {
+      "conns": "Connections", "maint_d": "Scheduled retrieves, images, NZBs, comments and filling in older spots",
+      "initial_done": "First retrieve completed on {date}. Used for a new full retrieve.",
+      "plan": "Schedule and content", "backfill": "Fill in older spots", "backfill_done": "Done", "backfill_state": "{percent}% done",
+      "backfill_not_started": "Not started yet", "backfill_low": "only runs when no regular retrieve is busy",
+      "backfill_to": "Fill in back to", "backfill_to_d": "Empty: as far as your server keeps articles. Start again after changing.",
+      "spam": "Hide spam from", "spam_d": "Number of spam reports at which a spot is hidden (0 = never)",
+      "cancel": "Stop retrieve", "cancelled": "Retrieve stopped; it continues later from the checkpoint",
+      "pause_backfill": "Pause filling in", "backfill_paused": "Filling in paused", "start_backfill": "Start filling in", "backfill_started": "Filling in started",
+      "history": "Retrieve history", "history_d": "Last 50 jobs", "started": "Started", "kind": "Kind", "duration": "Duration",
+      "new_spots": "New spots", "comments": "Comments", "result": "Status", "no_history": "No jobs yet",
+      "failed": "Failed: {reason}",
+      "kinds": { "initial": "First retrieve", "update": "Maintenance", "backfill": "Filling in" },
+      "status": { "queued": "Queued", "running": "Running", "completed": "Succeeded", "failed": "Failed", "cancelled": "Stopped" }
+    },
+    "client": {
+      "title": "Download client", "type": "Client", "polling": "Show progress",
+      "polling_d": "Read the queue every 2 seconds while someone looks at Downloads, otherwise once a minute",
+      "mapping": "Categories", "mapping_d": "Spot category → category in your client", "no_category": "Client default",
+      "mapping_hint": "Test the connection to choose from your client's categories."
+    },
+    "images": {
+      "title": "Image cache", "used": "{used} of {max} used", "used_unlimited": "{used} used", "count": "{count} images",
+      "max_d": "The oldest and least viewed images are removed first", "note": "Images are scaled to a thumbnail (88 px) and a detail image (640 px).",
+      "clear": "Clear cache", "clear_title": "Clear cache?", "clear_text": "All images and NZBs in the cache are removed. They are fetched again when someone views them.",
+      "cleared": "Cache cleared"
+    },
+    "security": {
+      "sessions": "Sessions", "duration": "Session length", "duration_d": "How long “stay logged in” lasts", "days": "{count} days",
+      "attempts": "Login attempts", "attempts_d": "Blocked for 5 minutes after 5 failed attempts per IP address and per user",
+      "proxy": "Trusted reverse proxy", "proxy_d": "IP addresses or networks (CIDR) whose X-Forwarded-For and X-Forwarded-Proto are trusted",
+      "encryption": "Encryption", "key_secret": "Docker secret {path}", "key_file": "Key file in the data volume: {path}", "key_id": "key ID {id}",
+      "active": "Active", "in_volume": "In the volume", "replace": "Replace key", "replace_d": "See the help for replacing the key.",
+      "active_sessions": "Active sessions", "this_session": "This session", "sign_out": "Sign out"
+    },
+    "storage": {
+      "db": "Database", "type": "Type", "type_v": "Built-in · SQLite {version} · {mode}", "size": "Size", "size_d": "Spots, comments, users and search index",
+      "free": "Free space", "integrity": "Integrity check", "integrity_d": "Checks the database and the search index. Can take a while for a large database.",
+      "integrity_ok": "OK · {time} · {ms} ms", "integrity_bad": "Problem found: {error}", "check_now": "Check now", "checking": "Checking…",
+      "backups": "Backups", "auto": "Automatic backup", "auto_d": "Daily to /data/backups · last {count} kept", "keep": "Number to keep",
+      "last": "Last backup", "none": "No backup yet", "make_now": "Make now", "making": "Working…", "backup_made": "Backup made: {path}",
+      "restore": "Restore", "restore_d": "Stop the container and put the file back as /data/spotpp.db. See the help."
+    },
+    "about": {
+      "title": "About", "version": "Version", "schema": "Database schema", "license": "License and sources",
+      "license_d": "MIT license. Based on the Spotnet protocol; thanks to Spotweb and Spottarr for their open source code."
+    }
+  },
+  "users": {
+    "intro": "{count} accounts · favorites, searches and history are per user and cannot be viewed by administrators.",
+    "add": "Add user", "edit": "Edit user", "name": "Name", "role": "Role", "last_active": "Last active", "status": "Status",
+    "disabled": "Disabled", "invited": "Invited", "active": "Active", "invite_link": "Invitation link", "reset_link": "Reset link",
+    "new_key": "New key", "perms": "Permissions", "perm": "Permission", "disable": "Disable account",
+    "roles_title": "Roles and permissions", "roles_hint": "Permissions can be adjusted per user",
+    "link_note": "Spot++ creates a one-time link with which the user chooses a password. Share that link through a channel you trust.",
+    "api_note": "A user with API rights only does not log in. You see the API key right away, once.",
+    "add_link": "Add and create link", "add_key": "Add and create key", "added": "User added", "updated": "User updated",
+    "link_title": "Link for {name}", "new_key_title": "New API key for {name}",
+    "link_text": "This link is valid for 24 hours and works once. {name} uses it to choose a password.",
+    "key_text": "Copy the key now. Spot++ only keeps a hash and cannot show it again later.",
+    "delete_title": "Delete {name}?", "delete_text": "The favorites, saved searches, history and API key of {name} are deleted permanently.",
+    "delete_api": "Apps that use this key stop working.", "deleted": "User deleted"
+  },
+  "arr": {
+    "title": "Arr integration and API", "intro": "Spot++ works as a Newznab indexer for Prowlarr, Sonarr, Radarr and Lidarr.", "manual": "Guide",
+    "connection": "Connection details", "path_hint": "API path: <span class=\"mono\">/api</span> (Prowlarr and the Arr apps add this themselves)",
+    "your_key": "Your API key", "no_key": "You do not have an API key yet.", "shown_once": "This is the only time the full key is shown. Spot++ only keeps a hash.",
+    "key_meta": "Created {created} · last used {used}", "never": "never",
+    "create": "Create key", "create_title": "Create an API key?", "create_text": "You see the key once. Keep it in your Arr app.",
+    "regen": "Create a new key", "regen_title": "Create a new API key?", "regen_text": "The current key stops working immediately. Update the apps that use it.",
+    "revoke": "Revoke", "revoke_title": "Revoke the API key?", "created": "Key created · only fully visible now",
+    "tip": "Tip: create a separate user with the role <b>API only</b> for Prowlarr. Then you can revoke that key without affecting your own account.",
+    "functions": "Supported search functions",
+    "fn": { "caps": "Capabilities and categories", "search": "q, cat, maxage, limit, offset", "tvsearch": "q, tvdbid, tvmazeid, imdbid, season, ep", "movie": "q, imdbid, cat", "music": "q, artist, album", "book": "q, author, title", "get": "Details and NZB per spot" },
+    "test": "Test a request", "run": "Run", "test_hint": "Choose a request and run it to see the answer as an Arr app gets it.",
+    "test_result": "{count} results · {ms} ms", "test_caps": "{ms} ms", "recent": "Recent requests", "recent_hint": "With your key, since the last restart",
+    "results": "{count} results", "no_requests": "No requests with your key yet.", "mapping": "Category mapping",
+    "mapping_hint": "Spotnet category → Newznab category (as in t=caps)", "condition": "Condition",
+    "map": {
+      "movie": "Image › Movie", "uhd": "UHD", "hd": "Blu-ray, x264, HD source", "sd": "DivX, MPG, DVD", "series": "Image › Series", "series_q": "UHD / HD / other",
+      "book": "Image › Book", "ebook": "ePub, PDF", "album": "Sound › Album", "lossless": "FLAC, lossless", "mp3": "MP3", "audiobook": "Sound › Audiobook",
+      "erotica": "Image › Erotica", "any": "Only when the category is requested and the key has that right", "games": "Games", "pc": "Windows, Linux, Mac",
+      "console": "Consoles", "apps": "Applications"
+    }
+  },
+  "setup": {
+    "title": "Installation", "steps_label": "Steps", "step_of": "Step {n} of {total}", "begin": "Start",
+    "rail_hint": "You can change everything later in Settings. After the last step the first retrieve starts.",
+    "steps": { "1": "Welcome", "2": "Administrator", "3": "Storage & security", "4": "Spotnet server", "5": "Connections", "6": "What to fetch", "7": "Download client", "8": "Other settings", "9": "Review" },
+    "waiting_title": "Spot++ is still being set up", "waiting_text": "The administrator is busy with the installation. Try again later.",
+    "admin": {
+      "mismatch": "The passwords do not match.", "pw_hint": "At least 12 characters. A sentence of a few words works well.",
+      "pw_short": "{count} more characters needed.", "strength": { "0": "Weak", "1": "Weak", "2": "Fair", "3": "Strong", "4": "Very strong" }
+    },
+    "server": {
+      "test_first": "Test the connection first.",
+      "errors": { "auth": "The server rejected the username or password", "too_many": "The server refused the connection: too many connections", "timeout": "The server did not answer in time", "dns": "Server name not found", "refused": "Connection refused on this port", "tls": "TLS error: check port and encryption", "connect": "No connection to the server" }
+    },
+    "s1": {
+      "title": "Welcome to Spot++", "text": "Spot++ reads Spotnet directly from your own Usenet provider, keeps a searchable index and works as an indexer for Sonarr, Radarr, Lidarr and Prowlarr. Everything is ready in a few steps.",
+      "language": "Interface language", "need": "What you need",
+      "usenet_t": "A Usenet account", "usenet_d": "Server name, username and password. For comments your provider must allow posting.",
+      "storage_t": "Storage on your volume", "storage_d": "A year of spots takes an estimated few GB, plus the image cache you limit yourself.",
+      "client_t": "Optional: SABnzbd or NZBGet", "client_d": "You can skip this step and set it up later."
+    },
+    "s2": {
+      "title": "Create the administrator account", "text": "This account can change all settings and manage other users. Passwords are hashed with Argon2id and never stored readably.",
+      "token": "Setup code", "token_hint": "It is in the container logs, for example via <span class=\"mono\">docker logs spotpp</span>. This way nobody else on your network can become administrator first.",
+      "username": "Username", "display": "Display name", "done": "The administrator account {name} has been created and you are logged in."
+    },
+    "s3": {
+      "title": "Storage and security", "text": "Spot++ uses a built-in database in your data volume. There is nothing to fill in: these are the real checks.",
+      "checking": "Checking…", "volume": "Data volume {dir}", "free": "Writable · {free} free", "writable": "Writable", "not_writable": "Not writable: check PUID and PGID",
+      "database": "Database", "database_d": "Built-in (SQLite {version}, {mode}) · {path}", "key": "Encryption key",
+      "key_secret": "Found as Docker secret /run/secrets/spotpp_master_key · key ID {id}",
+      "key_generated": "No Docker secret found; Spot++ uses a key in {path}. A backup of the volume then also contains the key.",
+      "schema": "Database schema", "schema_d": "Migrations applied · schema {version}", "index": "Search index",
+      "index_d": "FTS5 available (words + trigram for parts of words)", "index_missing": "FTS5 is missing", "ok": "OK", "attention": "Attention",
+      "key_how": "How does the encryption key work?",
+      "key_how_text": "Passwords and API keys of your Usenet provider and download client are stored encrypted (AES-256-GCM) in the database. The key is deliberately not in the database or in a .env file, but comes in as a Docker secret:",
+      "key_how_hint": "If you add a secret later, enter the passwords again; Spot++ tells you which ones it can no longer read."
+    },
+    "s4": {
+      "title": "Connect to your Usenet provider", "text": "Spot++ reads spots from the Spotnet groups on this server. Credentials are stored encrypted.",
+      "host": "Server", "port": "Port", "tls": "Encrypted connection (TLS)", "test": "Test connection", "connecting": "Connecting to {host}…",
+      "connected": "Connected to {host}", "logged_in": "logged in as {user}", "no_login": "without login",
+      "role": { "spots": "spots", "comments": "comments", "reports": "reports", "nzb": "NZBs and images" },
+      "range": "Articles {low} – {high}", "empty": "Reachable, still empty", "posting": "Posting",
+      "posting_yes": "Allowed: comments and reports work", "posting_no": "Not announced by the server; set up a separate posting server if needed",
+      "post_sep": "Use a separate server to post comments and reports",
+      "post_sep_hint": "Useful when your main provider does not allow posting. Not sure? Leave this off; the test shows whether posting is allowed.",
+      "post_host": "Server for posting", "articles": "According to the server, {group} contains {count} articles."
+    },
+    "s5": {
+      "title": "Connections", "text": "The first retrieve fetches many spots at once and therefore needs more connections. After that, maintenance is enough: scheduled retrieves, images, NZBs and comments.",
+      "initial": "First retrieve", "initial_pill": "Once", "initial_hint": "Only used during the first synchronisation. After that Spot++ switches to maintenance by itself.",
+      "maint": "Maintenance", "maint_pill": "After that", "maint_hint": "For everything after the first retrieve. A few connections are enough and leave room for your download client.",
+      "note": "Your download client shares the same connections at your provider. If you exceed your subscription's maximum, the server refuses connections; Spot++ then temporarily uses fewer and tries again. For NZBs and images on demand, Spot++ uses at most 2 additional connections."
+    },
+    "s6": {
+      "title": "What do you want to fetch?", "text": "The first retrieve fetches everything from the chosen start date. The further back, the longer it takes.",
+      "start": "Start date of the first retrieve", "range": { "3": "3 months", "6": "6 months", "12": "12 months", "24": "2 years", "0": "Everything" },
+      "from": "from {date}", "retention": "as far as your server goes",
+      "counts_hint": "How many messages that is only becomes clear once Spot++ has found the start point on the server; you see it during the retrieve.",
+      "backfill": "Then fill in older spots in the background", "backfill_hint": "Spot++ is usable already; the rest is added gradually.",
+      "content": "Content", "full": "Full spots (description, website, NZB reference)", "full_hint": "Always on. Costs one request per spot.",
+      "comments": "Comments", "comments_hint": "From free.usenet, linked to the spot.", "reports": "Spam reports", "reports_hint": "From free.willey; spots with many reports are hidden.",
+      "adult": "Import erotica", "adult_hint": "Found through its own category and through search. In the overview and general lists only when a user switches it on.",
+      "images_hint": "Images are fetched the first time they are shown and kept locally after that."
+    },
+    "s7": {
+      "title": "Connect a download client", "text": "Send spots to SABnzbd or NZBGet with one click and follow the progress in Spot++. This step is optional.",
+      "sabnzbd_d": "API key needed", "nzbget_d": "Username and password", "none_d": "Only save NZBs", "later": "Set up later",
+      "none_note": "Without a download client you can save NZBs and use Spot++ as an indexer. You can add a client later under Settings › Download client.",
+      "url": "Address", "url_hint": "Address at which Spot++ reaches the client, for example the container name in the same Docker network.",
+      "apikey": "API key", "apikey_where": "SABnzbd › Config › General › API Key", "connected": "Connected to {client} {version}.",
+      "found": "Categories found: {cats}.", "no_cats": "No categories were found."
+    },
+    "s8": {
+      "title": "Other settings", "text": "These values are filled in already; only change them when needed.",
+      "timezone": "Time zone", "timezone_d": "From your browser; the container uses the TZ variable", "every": "Scheduled retrieve", "every_d": "How often Spot++ fetches new spots",
+      "public": "Public address", "public_d": "Used for links in the Newznab API and invitation links", "cache": "Image cache", "cache_d": "Maximum space for images and NZBs",
+      "retention": "Retention", "retention_d": "Spots older than this are deleted"
+    },
+    "s9": {
+      "title": "Review and start", "text": "After starting, Spot++ first fetches all spots within the chosen period. You can close this window: the retrieve continues on the server.",
+      "admin": "Administrator", "storage": "Storage", "storage_v": "Built-in database in /data", "server": "Usenet server", "no_tls": "unencrypted",
+      "post": "posting via {host}", "conns": "Connections", "conns_v": "<b>{init}</b> during the first retrieve, then <b>{maint}</b> for maintenance",
+      "period": "Period", "then_backfill": ", then fill in older spots", "content": "Content", "full": "Full spots", "comments": "comments",
+      "reports": "spam reports", "adult": "erotica", "client": "Download client", "no_client": "Not set up", "start": "Complete installation and start retrieve"
+    }
+  },
+  "first": {
+    "eyebrow": "First retrieve", "title": "Preparing Spot++", "text": "You can close this window. The retrieve continues on the server, also after a container restart.",
+    "spots_fetched": "spots fetched", "total_done": "total complete", "not_yet": "cannot be calculated yet", "interrupted": "Interrupted",
+    "per_sec": "messages/s", "per_sec_spots": "spots/s", "per_sec_comments": "comments/s", "conns": "{count} connections (first retrieve)",
+    "eta": "this phase about {min} min left", "cancelled": "Stopped", "saved_until": "Progress has been saved up to article {article}.",
+    "resume": "Resume from checkpoint", "edit_server": "Change server details",
+    "phase": { "locate": "Finding the start point", "headers": "Fetching spot headers", "full": "Fetching full spots", "comments": "Fetching comments", "moderation": "Processing spam reports", "index": "Optimizing the search index" },
+    "phase_d": {
+      "locate": "Looks for the first article on or after {date} (binary search over article numbers).", "headers": "Reads headers from {group} in blocks of 5,000 articles.",
+      "full": "Description, website and NZB reference per spot.", "comments": "From {group}, linked to spots.", "moderation": "From {group}; hiding reported spots.",
+      "index": "Merging the word and trigram index for fast search."
+    },
+    "located": "Start point: article {article} ({date})", "located_all": "Start point: article {article}, the oldest article on the server", "locate_all": "Starts at the oldest article the server keeps.", "messages": "{done} of {total} messages processed", "spots_found": "{count} spots",
+    "full": "{done} of {total} spots", "bodies": "Comment texts: {done} of {total}", "comments_found": "{count} comments", "reports_found": "{count} reports",
+    "skipped": "Skipped (switched off in the settings)", "ready": "Done", "waiting": "Waiting", "log_title": "Log",
+    "log": {
+      "started": "Retrieve started ({trigger})", "resumed": "Resumed from checkpoint", "checkpoint": "Checkpoint saved at article {article} ({group})",
+      "phase_done": "{phase}: done", "start_point": "Start point: article {article} in {group} ({date})", "failed": "Error: {code} ({error})",
+      "completed": "Retrieve completed", "cancelled": "Retrieve stopped"
+    },
+    "done_eyebrow": "Done", "done_title": "Spot++ is ready to use",
+    "done_text": "The first retrieve succeeded. From now on Spot++ fetches new spots every {every} minutes with {conns} connections for maintenance.",
+    "done_text_manual": "The first retrieve succeeded. Fetch new spots with “Fetch now”.",
+    "stat_spots": "spots", "stat_comments": "comments", "stat_db": "database", "to_app": "Go to Spot++",
+    "redirect": "You will be redirected in {count} seconds.", "redirect_one": "You will be redirected in 1 second.", "redirect_other": "You will be redirected in {count} seconds."
+  },
+  "errors": {
+    "generic": "Something went wrong ({code}).", "boot": "Spot++ cannot be reached.", "page_not_found": "This page does not exist",
+    "session_expired": "Your session has expired. Log in again.", "network": "No connection to Spot++.",
+    "unauthorized": "You are not logged in (anymore).", "forbidden": "You do not have permission for that.", "not_found": "Not found.",
+    "csrf": "Your session is out of date. Refresh the page.", "bad_request": "Invalid request.", "rate_limited": "Too many requests. Wait a moment.",
+    "internal": "Internal error. Check the container logs.", "setup_done": "Spot++ has already been set up.", "login_blocked": "Too many attempts. Try again in {seconds} seconds.",
+    "setup_token": "The setup code is wrong. You find it in the container logs.", "weak_password": "Choose a password of at least {min} characters.",
+    "username_taken": "This username already exists.", "bad_username": "Username: 2 to 32 characters, letters, digits, dot, dash or underscore.",
+    "last_admin": "The last administrator cannot be removed or demoted.", "invalid_login": "Username or password is incorrect.",
+    "link_invalid": "This link has expired or was already used.", "account_disabled": "This account is disabled.", "bad_pref": "Invalid preference.",
+    "wrong_password": "Your current password is incorrect.", "bad_query": "This search cannot be run.",
+    "nzb_unavailable": "The NZB of this spot is not (or no longer) on your Usenet server.", "usenet_timeout": "Usenet did not answer in time.",
+    "usenet_error": "Error at your Usenet server.", "nzb_invalid": "The NZB could not be read.", "no_client": "No download client is set up.",
+    "client_auth": "The download client rejected the API key or password.", "client_down": "The download client cannot be reached.",
+    "bad_comment": "Write a comment of at most 4,000 characters.", "bad_report": "Choose a reason.", "posting_not_allowed": "Your Usenet server does not allow posting. Set up a separate posting server.",
+    "usenet_auth": "The Usenet server rejected the login.", "retrieve_busy": "A retrieve is already running.", "setup_incomplete": "The first retrieve has not finished yet.",
+    "not_running": "No job of this kind is running.", "no_server": "No news server is configured.", "test_get": "Downloading NZBs is not possible in the test.",
+    "bad_setting": "Invalid value for {field}.", "self_demote": "You cannot disable your own account or remove your administrator role.",
+    "self_delete": "You cannot delete your own account."
+  },
+  "help": {
+    "intro": "How to use and set up Spot++.", "search": "Search the help", "topics": "Topics", "no_match": "No topics found.",
+    "start": { "title": "Getting started", "body": "<p>Spot++ fetches spots from your own Usenet provider and keeps them in a local index. After the installation a retrieve runs automatically according to the schedule; with <b>Fetch now</b> in the sidebar you start one yourself.</p><p>Search with the search bar (<span class=\"kbd\">/</span>), filter with the buttons below it and open a spot with <span class=\"kbd\">Enter</span>. Press <span class=\"kbd\">?</span> to see all shortcuts.</p>" },
+    "retrieve": { "title": "The first retrieve", "body": "<p>During the installation you choose a start date. Spot++ looks for the first article on or after that date (with two days of margin) and then fetches: headers, full spots, comments and spam reports. Finally the search index is optimized.</p><p>The percentage is based on the number of <b>messages</b> processed; the server reports that number in advance. The number of <b>spots</b> is not known in advance, because not every message is a valid spot. After each block Spot++ saves a checkpoint in the same transaction as the spots; after a restart it continues there. An interrupted retrieve never counts as successful.</p>" },
+    "searching": { "title": "Searching", "body": "<p>Spot++ searches strictly: a spot only appears when <b>every</b> search word literally occurs. By default Spot++ only searches the title. With <b>Search in</b> next to the search box you add the poster, tag, description, release name or comments; you can keep your choice as the default.</p><p>Words of one to three characters must be at the start of a word; longer words may also be inside a word. In the description and comments only the start of words counts. Extra: <span class=\"mono\">\"exact phrase\"</span>, <span class=\"mono\">-exclude</span>, <span class=\"mono\">poster:name</span>, <span class=\"mono\">cat:series</span>, <span class=\"mono\">&gt;4gb</span>, <span class=\"mono\">&lt;700mb</span>. A spelling suggestion only appears when nothing was found, and only when that suggestion does give results.</p>" },
+    "prowlarr": { "title": "Connecting Spot++ to Prowlarr", "body": "<ol class=\"steplist\"><li><span>Create a user with the role <b>API only</b> in Spot++ (Users › Add user) and copy the API key that is shown once.</span></li><li><span>In Prowlarr go to <b>Indexers › Add Indexer</b> and choose <b>Generic Newznab</b>.</span></li><li><span>Enter the address of Spot++ as <b>URL</b>, for example <span class=\"mono\">http://spotpp:8384</span> when both containers are in the same Docker network. Leave <b>API Path</b> at <span class=\"mono\">/api</span>.</span></li><li><span>Paste the API key into <b>API Key</b>. Choose the categories; Prowlarr fetches the list through <span class=\"mono\">t=caps</span>.</span></li><li><span>Click <b>Test</b> and then <b>Save</b>. Prowlarr syncs Spot++ to Sonarr, Radarr and Lidarr.</span></li></ol><p>No results in Radarr although the spot exists? Open the spot and check under <b>How your Arr stack sees this spot</b> whether an IMDb ID was recognized.</p>" },
+    "arr": { "title": "Directly in Sonarr or Radarr", "body": "<p>Without Prowlarr, add Spot++ through <b>Settings › Indexers › Add › Newznab › Custom</b>. Use the same URL and API key. For Radarr choose categories <span class=\"mono\">2040, 2045</span> and for Sonarr <span class=\"mono\">5030, 5040, 5045</span>.</p><p>Searching through the API uses the title and the release name. Searching by IMDb, TVDB or TVMaze ID uses what Spot++ recognized in the spot; no requests go to external services.</p>" },
+    "apikey": { "title": "API key", "body": "<p>You manage your own key under <b>Arr &amp; API</b>. The key is only stored hashed and is fully visible once, right after creating it. Creating a new key revokes the old one immediately.</p>" },
+    "client": { "title": "Download client", "body": "<p>An administrator sets up SABnzbd or NZBGet under <b>Settings › Download client</b>. Spot++ fetches the NZB from Usenet and sends it to the client, with the category from the category mapping and the release name as download name. Progress comes from the client's API.</p><p>Without a client you can save NZB files.</p>" },
+    "incognito": { "title": "Incognito", "body": "<p>In incognito mode Spot++ keeps no view or download history and no recent searches. Downloads go to your client as usual; Spot++ only remembers in memory that there is a job, without a title. Comments in incognito are posted with a one-time key and the name “Anoniem”.</p><p>Your download client, your Usenet provider and any reverse proxy still keep their own logs.</p>" },
+    "users": { "title": "Managing users", "body": "<p>Spot++ does not send e-mail. A new user or a forgotten password is solved with a one-time link that is valid for 24 hours; administrators create it under <b>Users</b>. Users with the role <b>API only</b> do not log in and get a key right away.</p>" },
+    "backup": { "title": "Backups and restoring", "body": "<p>Spot++ makes a consistent copy of the database in <span class=\"mono\">/data/backups</span> every day (configurable under Settings › Storage &amp; backup) and always before a migration to a newer schema.</p><p>To restore: stop the container, copy the backup file to <span class=\"mono\">/data/spotpp.db</span>, delete <span class=\"mono\">spotpp.db-wal</span> and <span class=\"mono\">spotpp.db-shm</span> if they exist, and start the container. Use the same encryption key, otherwise the passwords must be entered again.</p>" },
+    "security": { "title": "Security and the key", "body": "<p>User passwords are hashed with Argon2id. Passwords and API keys of your provider and download client are encrypted with AES-256-GCM. The key comes from the Docker secret <span class=\"mono\">/run/secrets/spotpp_master_key</span>; without a secret Spot++ creates a key in <span class=\"mono\">/data/keys</span>.</p><p>Replacing the key: put the new secret in place, restart the container and enter the passwords and API keys again under Settings. Spot++ tells you which secrets it cannot read with the new key.</p><p>When you run Spot++ behind a reverse proxy, enter the address of the proxy under <b>Trusted reverse proxy</b>, so login attempts are counted per real IP address and cookies are marked Secure.</p>" },
+    "devserver": { "title": "Testing without Usenet", "body": "<p>For development and tests the image contains a small news server with generated test spots: <span class=\"mono\">spotpp devnntp -addr 0.0.0.0:1119 -spots 300</span>. Then configure this server in the wizard without TLS. All spots are clearly marked as test data.</p>" },
+    "problems": { "title": "Troubleshooting", "body": "<p><b>Retrieve fails with “too many connections”.</b> Your provider does not allow more simultaneous connections. Lower the number of maintenance connections, or let your download client use fewer.</p><p><b>Prowlarr reports “Unable to connect to indexer”.</b> Check that Prowlarr reaches Spot++ through the Docker network (container name instead of localhost) and that the API key is correct.</p><p><b>Posting comments fails.</b> Not every provider allows posting. Set up a separate posting server under Settings › Spotnet server.</p><p><b>No image for a spot.</b> Old images disappear from Usenet. Spot++ remembers that and tries again after a day.</p>" }
+  }
+}

@@ -200,3 +200,35 @@ func (a *API) searchSeen(w http.ResponseWriter, r *http.Request) error {
 	}
 	return ok(w)
 }
+
+// badges are the counts in the navigation: types for the category tree,
+// favorites, new results of saved searches and active downloads.
+func (a *API) badges(w http.ResponseWriter, r *http.Request) error {
+	u := userFrom(r)
+	ctx := r.Context()
+	out := map[string]any{}
+	if u.Can(auth.PermView) {
+		st, err := a.Store.Stats(ctx)
+		if err != nil {
+			return err
+		}
+		types := map[string]int64{}
+		for _, t := range st.Types {
+			if t.Type == "0z3" && !u.Can(auth.PermAdult) {
+				continue
+			}
+			types[t.Type] = t.Count
+		}
+		out["types"] = types
+		var favs int64
+		_ = a.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM favorites WHERE user_id = ?`, u.ID).Scan(&favs)
+		out["favorites"] = favs
+	}
+	if u.Can(auth.PermDownload) {
+		var active int64
+		_ = a.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM downloads WHERE user_id = ? AND status IN ('queued', 'downloading', 'postprocessing')`, u.ID).Scan(&active)
+		out["downloads_active"] = active
+	}
+	writeJSON(w, http.StatusOK, out)
+	return nil
+}

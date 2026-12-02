@@ -19,3 +19,10 @@ All notable changes to Spot++ are documented here. The format follows
 - Users, roles and permissions, Argon2id passwords, sessions with CSRF tokens, API keys (stored hashed, shown once), one-time invitation and reset links, login rate limiting.
 - Strict search: every term must occur; short terms match word starts, longer terms also inside words. Title only by default; poster, tag, description, release name and comments can be switched on. Phrases, exclusions, `poster:`, `cat:` and size filters. Spelling suggestion only when there are no results.
 - Retrieve engine: first retrieve, scheduled updates and background backfill, with checkpoints in the same transaction as the data, resume after a restart, back-off and fewer connections when the server refuses, and honest progress.
+- JSON API for the web app with session cookies, CSRF protection, permission checks and translated error codes; live updates over Server-Sent Events.
+- Newznab API (`/api`): caps, search, tvsearch, movie, music, book, details and get, in XML and JSON, with per-key rate limiting.
+- SABnzbd and NZBGet with category mapping, rename dialog, incognito downloads and live progress.
+- Image cache (Usenet segments or URL, no access to the local network) and NZB cache with a size limit.
+- Posting comments and spam reports, signed with a per-user key and hashcash.
+- Web app (Svelte 5) following the approved prototype: setup wizard with setup code, first-retrieve progress, overview, spot browser with strict search and selectable search fields, filters, preview, spot pages, downloads, history, favorites, saved searches, settings, users, Arr & API page and help. Dutch and English, desktop, tablet and phone, keyboard shortcuts.
+- `spotpp devnntp`: a local test news server with generated test spots.

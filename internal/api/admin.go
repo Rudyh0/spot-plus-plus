@@ -449,6 +449,7 @@ func (a *API) system(w http.ResponseWriter, r *http.Request) error {
 	_ = a.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM cache_files WHERE kind = 'image-thumb'`).Scan(&imgs)
 	out["cached_images"] = imgs
 	out["backups"] = listBackups(a.DataDir + "/backups")
+	out["timezone"] = time.Local.String()
 	writeJSON(w, http.StatusOK, out)
 	return nil
 }

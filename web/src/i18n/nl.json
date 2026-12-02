@@ -1,0 +1,467 @@
+{
+  "common": {
+    "apply": "Toepassen", "cancel": "Annuleren", "change": "Wijzigen", "clear": "Wissen", "close": "Sluiten",
+    "copied": "Gekopieerd", "copy": "Kopiëren", "copy_failed": "Kopiëren lukt niet in deze browser; selecteer de tekst en kopieer hem zelf",
+    "delete": "Verwijderen", "details": "Details", "done": "Klaar", "edit": "Bewerken", "less": "Minder", "loading": "Laden…",
+    "manage": "Beheren", "more": "Meer", "next": "Volgende", "none": "Geen", "not_set": "Niet ingesteld", "on": "Aan",
+    "previous": "Vorige", "retry": "Opnieuw", "save": "Opslaan", "skip": "Overslaan", "stored": "Opgeslagen (niet zichtbaar)",
+    "undo": "Ongedaan maken", "view": "Bekijken"
+  },
+  "date": {
+    "ago": "geleden", "just_now": "zojuist", "minutes": "{n} min", "today": "vandaag", "yesterday": "gisteren",
+    "months": "jan,feb,mrt,apr,mei,jun,jul,aug,sep,okt,nov,dec"
+  },
+  "nav": {
+    "main": "Hoofdnavigatie", "overview": "Overzicht", "browse": "Bladeren", "favorites": "Favorieten", "searches": "Zoekopdrachten",
+    "saved_short": "Opgeslagen", "downloads": "Downloads", "history": "Geschiedenis", "users": "Gebruikers", "arr": "Arr & API",
+    "settings": "Instellingen", "help": "Help", "categories": "Categorieën", "more": "Meer", "home_label": "Spot++ overzicht",
+    "active": "{count} actief"
+  },
+  "tree": { "all_platforms": "Alle platforms" },
+  "menu": {
+    "account": "Accountmenu", "preferences": "Voorkeuren", "password": "Wachtwoord wijzigen", "light": "Lichte weergave",
+    "dark": "Donkere weergave", "logout": "Uitloggen"
+  },
+  "roles": { "admin": "Beheerder", "user": "Gebruiker", "readonly": "Alleen lezen", "api": "Alleen API" },
+  "perms": {
+    "view": "Spots bekijken en zoeken", "download": "Downloaden en NZB's opslaan", "comment": "Reacties en meldingen plaatsen",
+    "incognito": "Incognitomodus", "api": "Eigen API-sleutel (Newznab)", "adult": "Erotiek tonen (categorie en zoeken)",
+    "admin": "Instellingen en gebruikers beheren"
+  },
+  "typekeys": {
+    "0z0": "Films", "0z1": "Series", "0z2": "Boeken", "0z3": "Erotiek", "0z4": "Afbeeldingen", "1z0": "Albums", "1z1": "Livesets",
+    "1z2": "Podcasts", "1z3": "Luisterboeken", "2": "Spellen", "3": "Applicaties"
+  },
+  "login": {
+    "title": "Inloggen", "welcome": "Welkom terug. Log in om verder te gaan.", "username": "Gebruikersnaam", "password": "Wachtwoord",
+    "remember": "Ingelogd blijven op dit apparaat", "submit": "Inloggen", "fill_password": "Vul je wachtwoord in.",
+    "invalid": "Gebruikersnaam of wachtwoord klopt niet. Nog {count} pogingen.",
+    "invalid_one": "Gebruikersnaam of wachtwoord klopt niet. Nog 1 poging.",
+    "invalid_other": "Gebruikersnaam of wachtwoord klopt niet. Nog {count} pogingen.",
+    "forgot": "Wachtwoord vergeten? Vraag je beheerder om een herstellink. Spot++ verstuurt geen e-mail."
+  },
+  "link": {
+    "welcome": "Welkom, {name}", "reset_title": "Nieuw wachtwoord kiezen", "text": "Kies een wachtwoord voor het account {username}.",
+    "submit": "Wachtwoord instellen en inloggen", "invalid_title": "Deze link werkt niet meer",
+    "invalid_text": "De link is verlopen of al gebruikt. Vraag je beheerder om een nieuwe."
+  },
+  "password": {
+    "title": "Wachtwoord wijzigen", "current": "Huidig wachtwoord", "new": "Nieuw wachtwoord", "repeat": "Herhaal wachtwoord",
+    "hint": "Minimaal 12 tekens. Je andere sessies worden afgemeld.", "hint_min": "Minimaal 12 tekens. Een zin van een paar woorden werkt prima.",
+    "changed": "Wachtwoord gewijzigd · {count} andere sessies afgemeld",
+    "changed_one": "Wachtwoord gewijzigd · 1 andere sessie afgemeld",
+    "changed_other": "Wachtwoord gewijzigd · {count} andere sessies afgemeld"
+  },
+  "incognito": {
+    "button": "Incognito", "button_on": "Incognito aan", "button_title": "Incognitomodus (Shift+I)",
+    "on": "Incognitomodus aan", "off": "Incognitomodus uit",
+    "banner": "Incognito: wat je bekijkt en downloadt komt niet in je geschiedenis. Je downloadclient en Usenet-provider loggen wel zelf.",
+    "what": "Wat betekent dit?", "info_title": "Wat doet incognito?", "info_intro": "Incognito houdt je activiteit buiten Spot++. Het maakt je niet anoniem.",
+    "info_not": "Spot++ slaat niet op", "not1": "Kijkgeschiedenis (welke spots je opent)", "not2": "Downloadgeschiedenis en downloadnamen",
+    "not3": "Zoekopdrachten in je recente zoekopdrachten", "not4": "Titels of spot-ID's in de serverlogs",
+    "info_yes": "Wel nodig of buiten Spot++", "yes1": "De opdracht aan SABnzbd/NZBGet, alleen in het geheugen en zonder titel",
+    "yes2": "Een anonieme teller voor rate limiting", "yes3": "De geschiedenis van je downloadclient zelf",
+    "yes4": "Logs van je Usenet-provider en eventuele reverse proxy"
+  },
+  "shortcuts": {
+    "title": "Sneltoetsen", "search": "Zoeken", "next_prev": "Volgende / vorige spot", "open": "Spot openen", "space": "Spatie",
+    "preview": "Snelle preview", "download": "Downloaden", "favorite": "Favoriet aan/uit", "go_overview": "Naar overzicht",
+    "go_browse": "Naar bladeren", "go_searches": "Naar zoekopdrachten", "go_downloads": "Naar downloads", "incognito": "Incognito aan/uit",
+    "close": "Sluiten", "this": "Dit overzicht", "hint": "Sneltoetsen zijn uit te zetten in je voorkeuren."
+  },
+  "search": {
+    "label": "Zoek spots", "global_placeholder": "Zoek spots, posters of categorieën", "placeholder": "Zoek spots",
+    "in": "Zoeken in: {fields}", "fields_title": "Zoeken in deze velden", "fields_hint": "Een spot komt alleen in de resultaten als elk zoekwoord letterlijk in een van deze velden staat.",
+    "save_default": "Als standaard bewaren", "fields_saved": "Zoekvelden bewaard als standaard", "reset_fields": "Terug naar mijn standaard",
+    "recent": "Recente zoekopdrachten", "saved": "Opgeslagen", "sug_hint": "↑↓ kiezen · Enter zoeken · Esc sluiten",
+    "fields": { "title": "Titel", "poster": "Poster", "tag": "Tag", "description": "Omschrijving", "release": "Releasenaam", "comments": "Reacties" }
+  },
+  "syntax": {
+    "button": "Zoeksyntax", "title": "Zoeksyntax",
+    "intro": "Spot++ toont alleen spots waarin al je zoekwoorden letterlijk voorkomen, in de velden die je kiest (standaard alleen de titel). Woorden van vier of meer tekens mogen deel van een langer woord zijn: \"gas\" vindt geen Spangas, \"pangas\" wel. Bij nul resultaten stelt Spot++ een spelling voor, maar het toont nooit resultaten zonder je zoekwoord.",
+    "all": "Alle woorden moeten voorkomen", "phrase": "Exacte woordgroep", "not": "Woord uitsluiten", "poster": "Alleen spots van deze poster",
+    "cat": "Alleen deze categorie", "size": "Grootte groter of kleiner dan", "fields_hint": "Met \"Zoeken in\" naast het zoekveld kies je ook de poster, tag, omschrijving, releasenaam of reacties."
+  },
+  "browse": {
+    "category": "Categorie", "all_categories": "Alle categorieën", "choose_category": "Kies eerst een categorie; deze codes verschillen per categorie.",
+    "no_values": "Geen waarden binnen de huidige resultaten.", "facet": { "a": "Formaat", "b": "Bron", "c": "Taal", "d": "Genre" },
+    "size": "Grootte", "min_gb": "Min (GB)", "max_gb": "Max (GB)", "date": "Datum", "posted": "Geplaatst", "poster": "Poster",
+    "poster_is": "Poster: {name}", "poster_name": "Naam van poster", "poster_spots": "{count} spots", "any_poster": "Elke poster",
+    "all_filters": "Alle filters", "remove_filter": "Filter {name} verwijderen", "clear_filters": "Filters wissen", "clear_all": "Alles wissen",
+    "only_verified": "Alleen geverifieerde posters", "only_unseen": "Alleen ongelezen", "hide_seen": "Verberg spots die ik al heb geopend",
+    "only_new": "Nieuw sinds laatste bezoek", "only_new_long": "Alleen nieuw sinds mijn laatste bezoek", "other": "Overig",
+    "adult_toggle": "Erotiek ook tonen zonder zoekterm", "adult_toggle_hint": "Bij zoeken en in de categorie Erotiek staat het altijd. Standaard uit in het overzicht en in algemene lijsten.",
+    "results": "resultaten", "results_one": "resultaat", "results_other": "resultaten", "for": "voor “{q}”", "sort": "Sorteren", "view": "Weergave",
+    "sorts": { "relevance": "Relevantie", "date": "Nieuwste eerst", "size": "Grootste eerst", "comments": "Meeste reacties" },
+    "sizes": { "any": "Elke grootte", "s": "Kleiner dan 1 GB", "m": "1 – 5 GB", "l": "5 – 15 GB", "xl": "Groter dan 15 GB" },
+    "ages": { "all": "Altijd", "24h": "Laatste 24 uur", "7d": "Laatste 7 dagen", "30d": "Laatste 30 dagen", "1y": "Laatste jaar" },
+    "empty_q": "Geen spots waarin “{q}” voorkomt", "empty_q_text": "Spot++ toont alleen spots waarin al je zoekwoorden echt voorkomen. Nu gezocht in: {fields}.",
+    "empty_f": "Geen spots met deze filters", "empty_f_text": "Probeer een filter weg te halen.", "did_you_mean": "Bedoelde je “{q}”?",
+    "more_fields": "In meer velden zoeken", "col_spot": "Spot", "col_size": "Grootte", "col_posted": "Geplaatst", "load_more": "Meer laden",
+    "shown_of": "{shown} van {total}", "end": "Einde van de resultaten", "live_hint": "Resultaten werken direct bij", "show_results": "{count} resultaten tonen"
+  },
+  "spot": {
+    "new_since": "Nieuw sinds je laatste bezoek", "verified": "Handtekening geverifieerd", "verified_short": "Geverifieerd",
+    "snippet_in": "In {field}:", "reports": "{count} meldingen", "reports_one": "1 melding", "reports_other": "{count} meldingen",
+    "preview": "Snelle preview", "download": "Downloaden", "favorite": "Favoriet", "poster": "Poster", "posted": "Geplaatst", "size": "Grootte",
+    "comments": "Reacties", "avg_rating": "gemiddeld {rating}", "full_page": "Volledige pagina", "files": "Bestanden",
+    "files_v": "{count} · {par2} par2", "website": "Website", "back": "Terug naar resultaten", "n_of": "{n} van {total}",
+    "prev": "Vorige spot (k)", "next": "Volgende spot (j)", "not_found": "Spot niet gevonden", "reveal": "Klik om de afbeelding te tonen",
+    "download_incognito": "Incognito downloaden", "to_client": "Naar {client}", "save_nzb": "NZB-bestand opslaan",
+    "more_download": "Meer downloadopties", "other_category": "Andere categorie in {client}", "is_favorite": "Favoriet",
+    "make_favorite": "Favoriet maken", "arr_title": "Zo ziet je Arr-stack deze spot", "recognized": "Herkend", "name_only": "Alleen naam",
+    "release": "Releasenaam", "category": "Categorie", "season": "Seizoen", "episode": "aflevering", "full_season": "volledig",
+    "year": "Jaar", "resolution": "Resolutie", "arr_hint": "Afgeleid uit de spot bij het binnenhalen. Radarr en Sonarr zoeken hierop via de Newznab-API.",
+    "tab_desc": "Omschrijving", "tab_comments": "Reacties", "tab_files": "Bestanden", "tab_tech": "Technisch",
+    "no_description": "Deze spot heeft geen omschrijving.", "full_pending": "De omschrijving wordt bij de volgende retrieve opgehaald.",
+    "full_unavailable": "De volledige spot staat niet meer op je Usenet-server.", "more_by": "Meer van {poster}", "no_more": "Geen andere spots"
+  },
+  "comments": {
+    "none": "Nog geen reacties.", "unknown": "Onbekend", "you": "Jij", "pending": "De tekst van deze reactie wordt bij de volgende retrieve opgehaald.",
+    "post_title": "Reactie plaatsen", "placeholder": "Hoe was de kwaliteit? Compleet binnengekomen?", "rating": "Waardering", "no_rating": "Geen",
+    "post": "Plaatsen", "posting": "Ondertekenen, hashcash berekenen en plaatsen…", "posted": "Geplaatst op Usenet.",
+    "signed": "Je reactie wordt ondertekend en in <span class=\"mono\">{group}</span> geplaatst als <b>{name}</b>.", "anonymous": "Anoniem"
+  },
+  "files": {
+    "file": "Bestand", "size": "Grootte", "segments": "Segmenten", "type": "Type", "from_nzb": "Uit de NZB gelezen. Spot++ bewaart de NZB na de eerste keer lokaal.",
+    "empty": "De NZB bevat geen bestanden.", "not_cached": "De bestandslijst staat in de NZB. Die haalt Spot++ pas op als je erom vraagt.",
+    "fetch": "NZB ophalen en bestanden tonen", "fetching": "NZB ophalen van Usenet…"
+  },
+  "tech": {
+    "nzb": "NZB-segmenten", "image": "Afbeelding", "spotter": "Spotter-ID", "verified": "RSA-handtekening geverifieerd",
+    "not_verified": "niet geverifieerd", "codes": "Categoriecodes", "filename": "Bestandsnaam", "group": "Groep", "fetched": "Opgehaald"
+  },
+  "report": {
+    "button": "Melden", "title": "Spot melden als spam",
+    "text": "Je melding wordt ondertekend en in <span class=\"mono\">free.willey</span> geplaatst. Bij genoeg meldingen verbergen Spotnet-clients de spot.",
+    "reason": "Reden", "send": "Melding plaatsen", "sent": "Melding geplaatst",
+    "reasons": { "spam": "Spam of reclame", "category": "Onjuiste categorie", "broken": "Incomplete of kapotte release", "other": "Anders" }
+  },
+  "download": {
+    "title": "Downloaden", "incognito_title": "Incognito downloaden", "ask_text": "Onder welke naam wil je deze spot naar {client} sturen?",
+    "incognito_text": "Deze download verschijnt niet in je download- of kijkgeschiedenis. Wil je hem onder een andere naam naar {client} sturen?",
+    "keep_name": "Oorspronkelijke naam behouden", "rename": "Hernoemen", "name": "Downloadnaam", "category": "Categorie",
+    "category_auto": "Volgens de categoriemapping", "send": "Versturen",
+    "incognito_note": "Spot++ onthoudt alleen in het geheugen dat er een opdracht is, zonder titel. {client} houdt zelf een eigen geschiedenis bij met de downloadnaam.",
+    "sending": "NZB ophalen en naar {client} sturen…", "sent": "Naar {client} gestuurd", "sent_as": "Naar {client} gestuurd als “{name}”",
+    "sent_incognito": "Incognito naar {client} gestuurd"
+  },
+  "fav": { "added": "Toegevoegd aan favorieten", "removed": "Verwijderd uit favorieten" },
+  "retrieve": {
+    "started": "Retrieve gestart",
+    "card": {
+      "running": "Spots ophalen…", "started_at": "Gestart om {time} · {conns} connections", "failed": "Retrieve mislukt",
+      "last_ok": "laatste geslaagde: {time}", "retry": "Opnieuw", "last": "Laatste retrieve {time}", "none": "Nog geen retrieve",
+      "added": "{count} nieuwe spots", "added_one": "1 nieuwe spot", "added_other": "{count} nieuwe spots",
+      "next": "volgende om {time}", "manual": "alleen handmatig", "backfill": "Oudere spots aanvullen · {percent}%", "now": "Nu ophalen"
+    },
+    "errors": {
+      "auth": "De server weigerde de inloggegevens", "too_many": "De server weigerde de verbinding (te veel connections)",
+      "timeout": "Time-out: de server reageerde niet op tijd", "connect": "Geen verbinding met de server", "server": "Foutmelding van de server",
+      "no_server": "Er is geen nieuwsserver ingesteld", "internal": "Interne fout", "no_group": "De nieuwsgroep bestaat niet op deze server"
+    },
+    "trigger": { "setup": "installatie", "manual": "handmatig", "schedule": "automatisch" }
+  },
+  "overview": {
+    "in_index": "{count} spots in je index", "new_since": "Nieuw sinds je laatste bezoek", "last_visit": "Laatste bezoek: {when}",
+    "first_visit": "Eerste bezoek", "first_visit_text": "Vanaf je volgende bezoek zie je hier wat er sindsdien is bijgekomen.",
+    "nothing_new": "Er is niets nieuws sinds je laatste bezoek.", "new": "nieuw", "latest": "Nieuwste spots", "view_all": "Alles bekijken",
+    "no_spots": "Nog geen spots.", "status": "Status", "action_needed": "Actie nodig", "all_ok": "Alles in orde", "retrieve": "Retrieve",
+    "retrieve_failed": "Laatste poging mislukt om {time}: {reason}", "retrieve_ok": "Laatste om {time}, {count} nieuw", "now": "Nu",
+    "client_queue": "{count} downloads actief", "newznab": "Newznab-API", "api_today": "{count} verzoeken vandaag",
+    "backfill": "Oudere spots aanvullen", "backfill_running": "Bezig · {percent}%", "backfill_done": "Klaar", "backfill_paused": "Gepauzeerd",
+    "manage": "Beheren", "all": "Alles", "no_downloads": "Geen actieve downloads", "continue": "Verder kijken"
+  },
+  "downloads": {
+    "intro": "Alles wat je naar {client} hebt gestuurd. De voortgang komt uit de {client}-API.", "intro_none": "NZB's die je hebt opgeslagen.",
+    "clear": "Geschiedenis wissen", "clear_title": "Downloadgeschiedenis wissen?", "clear_text": "Afgeronde en mislukte items verdwijnen uit Spot++. Lopende downloads blijven staan en gaan in je downloadclient gewoon door.",
+    "cleared": "Geschiedenis gewist · actieve downloads behouden", "tabs": { "all": "Alles", "active": "Actief", "completed": "Voltooid", "failed": "Mislukt" },
+    "no_incognito": "Incognitodownloads staan hier nooit tussen.", "as_file": "NZB-bestand", "category": "categorie",
+    "post_hint": "Controleren, herstellen of uitpakken", "queued_hint": "Wacht in de wachtrij van de downloadclient", "remove": "Uit geschiedenis verwijderen",
+    "removed": "Verwijderd uit geschiedenis", "empty": "Niets te zien", "empty_text": "Er zijn geen downloads in deze lijst.",
+    "incognito_title": "Incognito-opdrachten", "incognito_hint": "Alleen in het geheugen, zonder titel; weg na uitloggen of een herstart", "incognito_item": "Opdracht van {time}",
+    "status": { "queued": "In wachtrij", "downloading": "Bezig", "postprocessing": "Nabewerking", "completed": "Voltooid", "failed": "Mislukt", "sent": "Opgeslagen" }
+  },
+  "history": {
+    "intro": "Spots die je hebt geopend. Alleen jij kunt dit zien.", "track": "Bijhouden", "clear": "Alles wissen",
+    "clear_title": "Kijkgeschiedenis wissen?", "clear_text": "Alle spots in je geschiedenis worden verwijderd. Dit kan niet ongedaan worden.", "cleared": "Geschiedenis gewist",
+    "off": "Bijhouden staat uit. Nieuwe spots die je opent komen hier niet bij.", "empty": "Nog geen geschiedenis",
+    "empty_text": "Spots die je opent verschijnen hier, behalve in incognitomodus.", "remove": "Verwijderen uit geschiedenis",
+    "today": "Vandaag", "yesterday": "Gisteren", "earlier": "Eerder"
+  },
+  "favorites": {
+    "intro": "{count} spots · alleen zichtbaar voor jou", "grid": "Raster", "list": "Lijst", "remove": "Uit favorieten", "empty": "Nog geen favorieten",
+    "empty_text": "Druk op <span class=\"kbd\">f</span> of op de ster bij een spot om hem hier te bewaren."
+  },
+  "saved": {
+    "title": "Opgeslagen zoekopdrachten", "intro": "Combinaties van zoektermen en filters die je vaak gebruikt.", "new_search": "Nieuwe zoekopdracht",
+    "save": "Zoekopdracht opslaan", "name": "Naam", "contains": "Bevat", "no_filters": "Geen filters", "default_name": "Mijn zoekopdracht",
+    "saved": "“{name}” opgeslagen", "new": "{count} nieuw", "nothing_new": "Niets nieuws", "none_short": "Nog geen opgeslagen zoekopdrachten.",
+    "last_run": "Laatst geopend {when}", "run": "Uitvoeren", "up": "Omhoog", "down": "Omlaag", "edit": "Zoekopdracht bewerken", "query": "Zoektermen",
+    "query_ph": "Bijvoorbeeld: 2160p -cam", "filters": "Filters", "adjust": "Filters aanpassen in de spotbrowser", "updated": "Zoekopdracht bijgewerkt",
+    "delete_title": "“{name}” verwijderen?", "delete_text": "De zoekopdracht verdwijnt. De spots zelf blijven gewoon staan.", "deleted": "Zoekopdracht verwijderd",
+    "empty": "Nog niets opgeslagen", "empty_text": "Zoek of filter in de spotbrowser en kies “Zoekopdracht opslaan”.", "max_age": "Laatste {count} dagen"
+  },
+  "settings": {
+    "intro": "Je persoonlijke voorkeuren.", "intro_admin": "Je persoonlijke voorkeuren en de instellingen van deze installatie.",
+    "personal": "Persoonlijk", "admin": "Beheer", "saved": "Opgeslagen",
+    "tabs": { "general": "Algemeen", "privacy": "Privacy", "server": "Spotnet-server", "retrieve": "Retrieve & connections", "client": "Downloadclient", "images": "Afbeeldingen & cache", "security": "Beveiliging", "storage": "Opslag & back-up", "about": "Over Spot++" },
+    "undecryptable": "Deze geheimen kunnen met de huidige sleutel niet worden gelezen en moeten opnieuw worden ingevuld: {names}",
+    "display": "Weergave", "language": "Taal", "language_d": "Taal van menu's en meldingen", "theme": "Thema",
+    "themes": { "dark": "Donker", "light": "Licht", "system": "Systeem" },
+    "density": "Dichtheid van resultaten", "density_d": "Ruim toont chips met formaat en taal; compact past meer rijen op het scherm",
+    "density_comfy": "Ruim", "density_dense": "Compact", "sort": "Standaard sortering",
+    "search_fields": "Standaard zoekvelden", "search_fields_d": "Waar Spot++ zoekt als je niets anders kiest. Elk zoekwoord moet letterlijk in een van deze velden staan.",
+    "shortcuts": "Sneltoetsen", "shortcuts_d": "Bijvoorbeeld / om te zoeken en j/k om door resultaten te gaan",
+    "adult": "Erotiek", "adult_overview": "Tonen in overzicht en algemene lijsten", "adult_overview_d": "Bij zoeken en in de categorie Erotiek staat het altijd",
+    "blur": "Afbeeldingen vervagen", "blur_d": "Totdat je erop klikt op de spotpagina", "account": "Account", "password": "Wachtwoord",
+    "password_changed": "Laatst gewijzigd {date}", "apikey": "Mijn API-sleutel", "apikey_d": "Voor je eigen Arr-apps",
+    "history": "Geschiedenis", "track_views": "Kijkgeschiedenis bijhouden", "track_views_d": "Welke spots je hebt geopend",
+    "track_downloads": "Downloadgeschiedenis bijhouden", "track_downloads_d": "Uit: downloads gaan wel naar je client, maar Spot++ bewaart ze niet",
+    "dim_seen": "Gelezen spots markeren", "dim_seen_d": "Spots die je opende worden in lijsten gedimd",
+    "recent": "Recente zoekopdrachten", "recent_d": "De laatste vijf zoekopdrachten onder het zoekveld", "recent_cleared": "Recente zoekopdrachten gewist",
+    "ask_name": "Altijd om een downloadnaam vragen", "ask_name_d": "In incognito vraagt Spot++ dit altijd; hier zet je het ook buiten incognito aan",
+    "incognito_info": "Uitleg", "incognito_info_d": "Wat Spot++ in incognito wel en niet opslaat",
+    "secret_hint": "Versleuteld opgeslagen; wordt nooit teruggestuurd naar de browser. Laat leeg om niets te wijzigen.",
+    "unlimited": "Onbeperkt",
+    "every": { "5": "Elke 5 minuten", "15": "Elke 15 minuten", "30": "Elke 30 minuten", "60": "Elk uur", "0": "Alleen handmatig" },
+    "retention": { "0": "Nooit verwijderen", "730": "Na 2 jaar", "365": "Na 1 jaar", "180": "Na 6 maanden" },
+    "server": {
+      "title": "Usenet-provider", "port_tls": "Poort en versleuteling", "groups": "Nieuwsgroepen", "groups_d": "Spots, reacties, meldingen en NZB's",
+      "post_login": "Inloggegevens om te posten", "test_ok": "Verbinding in orde", "test_post": "Postserver testen"
+    },
+    "retrieve": {
+      "conns": "Connections", "maint_d": "Automatische retrieves, afbeeldingen, NZB's, reacties en het aanvullen van oudere spots",
+      "initial_done": "Eerste retrieve afgerond op {date}. Gebruikt bij een nieuwe volledige retrieve.",
+      "plan": "Planning en inhoud", "backfill": "Oudere spots aanvullen", "backfill_done": "Klaar", "backfill_state": "{percent}% gedaan",
+      "backfill_not_started": "Nog niet gestart", "backfill_low": "loopt alleen als er geen gewone retrieve bezig is",
+      "backfill_to": "Aanvullen tot", "backfill_to_d": "Leeg: zo ver als je server artikelen bewaart. Na wijzigen opnieuw starten.",
+      "spam": "Spam verbergen vanaf", "spam_d": "Aantal spammeldingen waarbij een spot verborgen wordt (0 = nooit)",
+      "cancel": "Retrieve stoppen", "cancelled": "Retrieve gestopt; hij gaat later verder vanaf het checkpoint",
+      "pause_backfill": "Aanvullen pauzeren", "backfill_paused": "Aanvullen gepauzeerd", "start_backfill": "Aanvullen starten", "backfill_started": "Aanvullen gestart",
+      "history": "Retrievegeschiedenis", "history_d": "Laatste 50 taken", "started": "Gestart", "kind": "Soort", "duration": "Duur",
+      "new_spots": "Nieuwe spots", "comments": "Reacties", "result": "Status", "no_history": "Nog geen taken",
+      "failed": "Mislukt: {reason}",
+      "kinds": { "initial": "Eerste retrieve", "update": "Onderhoud", "backfill": "Aanvullen" },
+      "status": { "queued": "In wachtrij", "running": "Bezig", "completed": "Geslaagd", "failed": "Mislukt", "cancelled": "Gestopt" }
+    },
+    "client": {
+      "title": "Downloadclient", "type": "Client", "polling": "Voortgang tonen",
+      "polling_d": "Elke 2 seconden de wachtrij uitlezen zolang iemand Downloads bekijkt, anders eens per minuut",
+      "mapping": "Categorieën", "mapping_d": "Spotcategorie → categorie in je client", "no_category": "Standaard van de client",
+      "mapping_hint": "Test de verbinding om uit de categorieën van je client te kiezen."
+    },
+    "images": {
+      "title": "Afbeeldingscache", "used": "{used} van {max} gebruikt", "used_unlimited": "{used} gebruikt", "count": "{count} afbeeldingen",
+      "max_d": "Oudste en minst bekeken afbeeldingen worden eerst verwijderd", "note": "Afbeeldingen worden verkleind tot een thumbnail (88 px) en een detail (640 px).",
+      "clear": "Cache legen", "clear_title": "Cache legen?", "clear_text": "Alle afbeeldingen en NZB's in de cache worden verwijderd. Ze worden opnieuw opgehaald zodra iemand ze bekijkt.",
+      "cleared": "Cache geleegd"
+    },
+    "security": {
+      "sessions": "Sessies", "duration": "Sessieduur", "duration_d": "Hoe lang “ingelogd blijven” geldig is", "days": "{count} dagen",
+      "attempts": "Inlogpogingen", "attempts_d": "5 minuten geblokkeerd na 5 mislukte pogingen per IP-adres en per gebruiker",
+      "proxy": "Vertrouwde reverse proxy", "proxy_d": "IP-adressen of netwerken (CIDR) waarvan X-Forwarded-For en X-Forwarded-Proto worden vertrouwd",
+      "encryption": "Encryptie", "key_secret": "Docker-secret {path}", "key_file": "Sleutelbestand in het datavolume: {path}", "key_id": "sleutel-ID {id}",
+      "active": "Actief", "in_volume": "In het volume", "replace": "Sleutel vervangen", "replace_d": "Zie de help voor het vervangen van de sleutel.",
+      "active_sessions": "Actieve sessies", "this_session": "Deze sessie", "sign_out": "Afmelden"
+    },
+    "storage": {
+      "db": "Database", "type": "Type", "type_v": "Ingebouwd · SQLite {version} · {mode}", "size": "Grootte", "size_d": "Spots, reacties, gebruikers en zoekindex",
+      "free": "Vrije ruimte", "integrity": "Integriteitscontrole", "integrity_d": "Controleert de database en de zoekindex. Kan bij een grote database even duren.",
+      "integrity_ok": "In orde · {time} · {ms} ms", "integrity_bad": "Probleem gevonden: {error}", "check_now": "Nu controleren", "checking": "Bezig…",
+      "backups": "Back-ups", "auto": "Automatische back-up", "auto_d": "Dagelijks naar /data/backups · laatste {count} bewaard", "keep": "Aantal te bewaren",
+      "last": "Laatste back-up", "none": "Nog geen back-up", "make_now": "Nu maken", "making": "Bezig…", "backup_made": "Back-up gemaakt: {path}",
+      "restore": "Terugzetten", "restore_d": "Stop de container en zet het bestand terug als /data/spotpp.db. Zie de help."
+    },
+    "about": {
+      "title": "Over", "version": "Versie", "schema": "Databaseschema", "license": "Licentie en bronnen",
+      "license_d": "MIT-licentie. Gebaseerd op het Spotnet-protocol; met dank aan Spotweb en Spottarr voor hun open broncode."
+    }
+  },
+  "users": {
+    "intro": "{count} accounts · favorieten, zoekopdrachten en geschiedenis zijn per gebruiker en voor beheerders niet in te zien.",
+    "add": "Gebruiker toevoegen", "edit": "Gebruiker bewerken", "name": "Naam", "role": "Rol", "last_active": "Laatst actief", "status": "Status",
+    "disabled": "Uitgeschakeld", "invited": "Uitgenodigd", "active": "Actief", "invite_link": "Uitnodigingslink", "reset_link": "Herstellink",
+    "new_key": "Nieuwe sleutel", "perms": "Rechten", "perm": "Recht", "disable": "Account uitschakelen",
+    "roles_title": "Rollen en rechten", "roles_hint": "Rechten zijn per gebruiker aan te passen",
+    "link_note": "Spot++ maakt een eenmalige link waarmee de gebruiker zelf een wachtwoord kiest. Deel die link via een kanaal dat je vertrouwt.",
+    "api_note": "Een gebruiker met alleen API-rechten logt niet in. Je krijgt de API-sleutel direct te zien, één keer.",
+    "add_link": "Toevoegen en link maken", "add_key": "Toevoegen en sleutel maken", "added": "Gebruiker toegevoegd", "updated": "Gebruiker bijgewerkt",
+    "link_title": "Link voor {name}", "new_key_title": "Nieuwe API-sleutel voor {name}",
+    "link_text": "Deze link is 24 uur geldig en werkt één keer. {name} kiest daarmee zelf een wachtwoord.",
+    "key_text": "Kopieer de sleutel nu. Spot++ bewaart alleen een hash en kan hem later niet meer tonen.",
+    "delete_title": "{name} verwijderen?", "delete_text": "Favorieten, opgeslagen zoekopdrachten, geschiedenis en de API-sleutel van {name} worden definitief verwijderd.",
+    "delete_api": "Apps die deze sleutel gebruiken, werken daarna niet meer.", "deleted": "Gebruiker verwijderd"
+  },
+  "arr": {
+    "title": "Arr-integratie en API", "intro": "Spot++ werkt als Newznab-indexer voor Prowlarr, Sonarr, Radarr en Lidarr.", "manual": "Handleiding",
+    "connection": "Verbindingsgegevens", "path_hint": "API-pad: <span class=\"mono\">/api</span> (Prowlarr en de Arr-apps vullen dit zelf aan)",
+    "your_key": "Jouw API-sleutel", "no_key": "Je hebt nog geen API-sleutel.", "shown_once": "Dit is de enige keer dat de volledige sleutel te zien is. Spot++ bewaart alleen een hash.",
+    "key_meta": "Aangemaakt {created} · laatst gebruikt {used}", "never": "nog nooit",
+    "create": "Sleutel maken", "create_title": "API-sleutel maken?", "create_text": "Je krijgt de sleutel één keer te zien. Bewaar hem in je Arr-app.",
+    "regen": "Nieuwe sleutel maken", "regen_title": "Nieuwe API-sleutel maken?", "regen_text": "De huidige sleutel werkt daarna direct niet meer. Apps die hem gebruiken moet je bijwerken.",
+    "revoke": "Intrekken", "revoke_title": "API-sleutel intrekken?", "created": "Sleutel gemaakt · alleen nu volledig zichtbaar",
+    "tip": "Tip: maak een aparte gebruiker met de rol <b>Alleen API</b> voor Prowlarr. Zo kun je die sleutel intrekken zonder dat je eigen account geraakt wordt.",
+    "functions": "Ondersteunde zoekfuncties",
+    "fn": { "caps": "Mogelijkheden en categorieën", "search": "q, cat, maxage, limit, offset", "tvsearch": "q, tvdbid, tvmazeid, imdbid, season, ep", "movie": "q, imdbid, cat", "music": "q, artist, album", "book": "q, author, title", "get": "Details en NZB per spot" },
+    "test": "Test een verzoek", "run": "Uitvoeren", "test_hint": "Kies een verzoek en voer het uit om het antwoord te zien zoals een Arr-app het krijgt.",
+    "test_result": "{count} resultaten · {ms} ms", "test_caps": "{ms} ms", "recent": "Recente verzoeken", "recent_hint": "Met jouw sleutel, sinds de laatste herstart",
+    "results": "{count} resultaten", "no_requests": "Nog geen verzoeken met jouw sleutel.", "mapping": "Categoriemapping",
+    "mapping_hint": "Spotnet-categorie → Newznab-categorie (zoals in t=caps)", "condition": "Voorwaarde",
+    "map": {
+      "movie": "Beeld › Film", "uhd": "UHD", "hd": "Blu-ray, x264, HD-bron", "sd": "DivX, MPG, DVD", "series": "Beeld › Serie", "series_q": "UHD / HD / overig",
+      "book": "Beeld › Boek", "ebook": "ePub, PDF", "album": "Geluid › Album", "lossless": "FLAC, lossless", "mp3": "MP3", "audiobook": "Geluid › Luisterboek",
+      "erotica": "Beeld › Erotiek", "any": "Alleen als de categorie gevraagd wordt en de sleutel dat recht heeft", "games": "Spellen", "pc": "Windows, Linux, Mac",
+      "console": "Consoles", "apps": "Applicaties"
+    }
+  },
+  "setup": {
+    "title": "Installatie", "steps_label": "Stappen", "step_of": "Stap {n} van {total}", "begin": "Beginnen",
+    "rail_hint": "Je kunt alles later wijzigen in Instellingen. Na de laatste stap start de eerste retrieve.",
+    "steps": { "1": "Welkom", "2": "Beheerder", "3": "Opslag & beveiliging", "4": "Spotnet-server", "5": "Connections", "6": "Wat ophalen", "7": "Downloadclient", "8": "Overige instellingen", "9": "Controleren" },
+    "waiting_title": "Spot++ wordt nog ingericht", "waiting_text": "De beheerder is bezig met de installatie. Probeer het later opnieuw.",
+    "admin": {
+      "mismatch": "De wachtwoorden komen niet overeen.", "pw_hint": "Minimaal 12 tekens. Een zin van een paar woorden werkt prima.",
+      "pw_short": "Nog {count} tekens nodig.", "strength": { "0": "Zwak", "1": "Zwak", "2": "Redelijk", "3": "Sterk", "4": "Heel sterk" }
+    },
+    "server": {
+      "test_first": "Test eerst de verbinding.",
+      "errors": { "auth": "De server weigerde de gebruikersnaam of het wachtwoord", "too_many": "De server weigerde de verbinding: te veel connections", "timeout": "De server reageerde niet op tijd", "dns": "Servernaam niet gevonden", "refused": "Verbinding geweigerd op deze poort", "tls": "TLS-fout: controleer poort en versleuteling", "connect": "Geen verbinding met de server" }
+    },
+    "s1": {
+      "title": "Welkom bij Spot++", "text": "Spot++ leest Spotnet rechtstreeks van je eigen Usenet-provider, houdt een doorzoekbare index bij en werkt als indexer voor Sonarr, Radarr, Lidarr en Prowlarr. In een paar stappen staat alles klaar.",
+      "language": "Taal van de interface", "need": "Wat je nodig hebt",
+      "usenet_t": "Een Usenet-account", "usenet_d": "Servernaam, gebruikersnaam en wachtwoord. Voor reacties moet je provider posten toestaan.",
+      "storage_t": "Opslagruimte op je volume", "storage_d": "Een jaar spots vraagt naar schatting enkele GB, plus de afbeeldingscache die je zelf begrenst.",
+      "client_t": "Optioneel: SABnzbd of NZBGet", "client_d": "Je kunt deze stap overslaan en later instellen."
+    },
+    "s2": {
+      "title": "Maak het beheerdersaccount", "text": "Dit account kan alle instellingen wijzigen en andere gebruikers beheren. Wachtwoorden worden gehasht met Argon2id en nooit leesbaar opgeslagen.",
+      "token": "Setup-code", "token_hint": "Staat in de containerlogs, bijvoorbeeld via <span class=\"mono\">docker logs spotpp</span>. Zo kan niemand anders op je netwerk eerder beheerder worden.",
+      "username": "Gebruikersnaam", "display": "Weergavenaam", "done": "Het beheerdersaccount {name} is aangemaakt en je bent ingelogd."
+    },
+    "s3": {
+      "title": "Opslag en beveiliging", "text": "Spot++ gebruikt een ingebouwde database in je datavolume. Er is niets in te vullen: dit zijn de echte controles.",
+      "checking": "Controleren…", "volume": "Datavolume {dir}", "free": "Schrijfbaar · {free} vrij", "writable": "Schrijfbaar", "not_writable": "Niet schrijfbaar: controleer PUID en PGID",
+      "database": "Database", "database_d": "Ingebouwd (SQLite {version}, {mode}) · {path}", "key": "Encryptiesleutel",
+      "key_secret": "Gevonden als Docker-secret /run/secrets/spotpp_master_key · sleutel-ID {id}",
+      "key_generated": "Geen Docker-secret gevonden; Spot++ gebruikt een sleutel in {path}. Een back-up van het volume bevat dan ook de sleutel.",
+      "schema": "Databaseschema", "schema_d": "Migraties uitgevoerd · schema {version}", "index": "Zoekindex",
+      "index_d": "FTS5 beschikbaar (woorden + trigram voor delen van woorden)", "index_missing": "FTS5 ontbreekt", "ok": "In orde", "attention": "Let op",
+      "key_how": "Hoe werkt de encryptiesleutel?",
+      "key_how_text": "Wachtwoorden en API-sleutels van je Usenet-provider en downloadclient worden versleuteld (AES-256-GCM) in de database opgeslagen. De sleutel staat bewust niet in de database of in een .env-bestand, maar komt binnen als Docker-secret:",
+      "key_how_hint": "Zet je later een secret neer, vul dan de wachtwoorden opnieuw in; Spot++ meldt welke het niet meer kan lezen."
+    },
+    "s4": {
+      "title": "Verbind met je Usenet-provider", "text": "Spot++ leest spots uit de Spotnet-groepen op deze server. Gegevens worden versleuteld opgeslagen.",
+      "host": "Server", "port": "Poort", "tls": "Versleutelde verbinding (TLS)", "test": "Verbinding testen", "connecting": "Verbinden met {host}…",
+      "connected": "Verbonden met {host}", "logged_in": "ingelogd als {user}", "no_login": "zonder inloggen",
+      "role": { "spots": "spots", "comments": "reacties", "reports": "meldingen", "nzb": "NZB's en afbeeldingen" },
+      "range": "Artikelen {low} – {high}", "empty": "Bereikbaar, nog leeg", "posting": "Posten",
+      "posting_yes": "Toegestaan: reacties en meldingen werken", "posting_no": "Niet gemeld door de server; stel zo nodig een aparte postserver in",
+      "post_sep": "Aparte server gebruiken om reacties en meldingen te plaatsen",
+      "post_sep_hint": "Handig als je hoofdprovider niet toestaat dat je post. Weet je het niet? Laat dit uit; de test laat zien of posten mag.",
+      "post_host": "Server om te posten", "articles": "{group} bevat volgens de server {count} artikelen."
+    },
+    "s5": {
+      "title": "Connections", "text": "De eerste retrieve haalt in één keer veel spots op en heeft daarom meer connections nodig. Daarna is onderhoud genoeg: de automatische retrieves, afbeeldingen, NZB's en reacties.",
+      "initial": "Eerste retrieve", "initial_pill": "Eenmalig", "initial_hint": "Alleen gebruikt tijdens de eerste synchronisatie. Daarna schakelt Spot++ vanzelf over naar onderhoud.",
+      "maint": "Onderhoud", "maint_pill": "Daarna", "maint_hint": "Voor alles na de eerste retrieve. Een paar connections is genoeg en laat ruimte voor je downloadclient.",
+      "note": "Je downloadclient deelt dezelfde connections bij je provider. Kom je boven het maximum van je abonnement, dan weigert de server verbindingen; Spot++ gebruikt er dan tijdelijk minder en probeert het opnieuw. Voor NZB's en afbeeldingen op aanvraag gebruikt Spot++ daarnaast maximaal 2 connections."
+    },
+    "s6": {
+      "title": "Wat wil je ophalen?", "text": "De eerste retrieve haalt alles op vanaf de gekozen startdatum. Hoe verder terug, hoe langer het duurt.",
+      "start": "Startdatum eerste retrieve", "range": { "3": "3 maanden", "6": "6 maanden", "12": "12 maanden", "24": "2 jaar", "0": "Alles" },
+      "from": "vanaf {date}", "retention": "zo ver als je server gaat",
+      "counts_hint": "Hoeveel berichten dat zijn, blijkt pas als Spot++ het startpunt op de server heeft gevonden; dat zie je tijdens de retrieve.",
+      "backfill": "Daarna oudere spots op de achtergrond aanvullen", "backfill_hint": "Spot++ is dan al bruikbaar; de rest komt er geleidelijk bij.",
+      "content": "Inhoud", "full": "Volledige spots (omschrijving, website, NZB-verwijzing)", "full_hint": "Altijd aan. Kost één verzoek per spot.",
+      "comments": "Reacties", "comments_hint": "Uit free.usenet, gekoppeld aan de spot.", "reports": "Spammeldingen", "reports_hint": "Uit free.willey; spots met veel meldingen worden verborgen.",
+      "adult": "Erotiek importeren", "adult_hint": "Te vinden via de eigen categorie en via zoeken. In het overzicht en in algemene lijsten pas als een gebruiker dat zelf aanzet.",
+      "images_hint": "Afbeeldingen worden opgehaald zodra ze voor het eerst getoond worden en daarna lokaal bewaard."
+    },
+    "s7": {
+      "title": "Downloadclient koppelen", "text": "Stuur spots met één klik naar SABnzbd of NZBGet en volg de voortgang in Spot++. Deze stap is optioneel.",
+      "sabnzbd_d": "API-sleutel nodig", "nzbget_d": "Gebruikersnaam en wachtwoord", "none_d": "Alleen NZB's opslaan", "later": "Later instellen",
+      "none_note": "Zonder downloadclient kun je NZB's opslaan en Spot++ als indexer gebruiken. Je kunt later een client toevoegen via Instellingen › Downloadclient.",
+      "url": "Adres", "url_hint": "Adres zoals Spot++ de client bereikt, bijvoorbeeld de containernaam in hetzelfde Docker-netwerk.",
+      "apikey": "API-sleutel", "apikey_where": "SABnzbd › Config › General › API Key", "connected": "Verbonden met {client} {version}.",
+      "found": "Gevonden categorieën: {cats}.", "no_cats": "Er zijn geen categorieën gevonden."
+    },
+    "s8": {
+      "title": "Overige instellingen", "text": "Deze waarden zijn vooraf ingevuld; pas ze alleen aan als dat nodig is.",
+      "timezone": "Tijdzone", "timezone_d": "Van je browser; de container gebruikt de TZ-variabele", "every": "Automatische retrieve", "every_d": "Hoe vaak Spot++ nieuwe spots ophaalt",
+      "public": "Openbaar adres", "public_d": "Gebruikt voor links in de Newznab-API en uitnodigingslinks", "cache": "Afbeeldingscache", "cache_d": "Maximale ruimte voor afbeeldingen en NZB's",
+      "retention": "Retentie", "retention_d": "Spots ouder dan dit worden verwijderd"
+    },
+    "s9": {
+      "title": "Controleer en start", "text": "Na het starten haalt Spot++ eerst alle spots binnen de gekozen periode op. Je kunt het venster gerust sluiten: de retrieve loopt op de server door.",
+      "admin": "Beheerder", "storage": "Opslag", "storage_v": "Ingebouwde database in /data", "server": "Usenet-server", "no_tls": "onversleuteld",
+      "post": "posten via {host}", "conns": "Connections", "conns_v": "<b>{init}</b> tijdens de eerste retrieve, daarna <b>{maint}</b> voor onderhoud",
+      "period": "Periode", "then_backfill": ", daarna oudere spots aanvullen", "content": "Inhoud", "full": "Volledige spots", "comments": "reacties",
+      "reports": "spammeldingen", "adult": "erotiek", "client": "Downloadclient", "no_client": "Niet ingesteld", "start": "Installatie voltooien en retrieve starten"
+    }
+  },
+  "first": {
+    "eyebrow": "Eerste retrieve", "title": "Spot++ wordt voorbereid", "text": "Je kunt dit venster sluiten. De retrieve loopt op de server door, ook na een herstart van de container.",
+    "spots_fetched": "spots opgehaald", "total_done": "totaal voltooid", "not_yet": "nog niet te berekenen", "interrupted": "Onderbroken",
+    "per_sec": "berichten/s", "per_sec_spots": "spots/s", "per_sec_comments": "reacties/s", "conns": "{count} connections (eerste retrieve)",
+    "eta": "deze fase nog ongeveer {min} min", "cancelled": "Gestopt", "saved_until": "De voortgang is bewaard tot artikel {article}.",
+    "resume": "Hervatten vanaf checkpoint", "edit_server": "Servergegevens aanpassen",
+    "phase": { "locate": "Startpunt bepalen", "headers": "Spotheaders ophalen", "full": "Volledige spots ophalen", "comments": "Reacties ophalen", "moderation": "Spammeldingen verwerken", "index": "Zoekindex optimaliseren" },
+    "phase_d": {
+      "locate": "Zoekt het eerste artikel op of na {date} (binaire zoektocht over artikelnummers).", "headers": "Leest headers uit {group} in blokken van 5.000 artikelen.",
+      "full": "Omschrijving, website en NZB-verwijzing per spot.", "comments": "Uit {group}, gekoppeld aan spots.", "moderation": "Uit {group}; gemelde spots verbergen.",
+      "index": "Woorden- en trigramindex samenvoegen voor snel zoeken."
+    },
+    "located": "Startpunt: artikel {article} ({date})", "located_all": "Startpunt: artikel {article}, het oudste artikel op de server", "locate_all": "Begint bij het oudste artikel dat de server bewaart.", "messages": "{done} van {total} berichten doorlopen", "spots_found": "{count} spots",
+    "full": "{done} van {total} spots", "bodies": "Tekst van reacties: {done} van {total}", "comments_found": "{count} reacties", "reports_found": "{count} meldingen",
+    "skipped": "Overgeslagen (uitgezet in de instellingen)", "ready": "Klaar", "waiting": "Wacht", "log_title": "Logboek",
+    "log": {
+      "started": "Retrieve gestart ({trigger})", "resumed": "Hervat vanaf checkpoint", "checkpoint": "Checkpoint opgeslagen bij artikel {article} ({group})",
+      "phase_done": "{phase}: klaar", "start_point": "Startpunt: artikel {article} in {group} ({date})", "failed": "Fout: {code} ({error})",
+      "completed": "Retrieve voltooid", "cancelled": "Retrieve gestopt"
+    },
+    "done_eyebrow": "Klaar", "done_title": "Spot++ is klaar voor gebruik",
+    "done_text": "De eerste retrieve is geslaagd. Vanaf nu haalt Spot++ elke {every} minuten nieuwe spots op met {conns} connections voor onderhoud.",
+    "done_text_manual": "De eerste retrieve is geslaagd. Nieuwe spots haal je op met “Nu ophalen”.",
+    "stat_spots": "spots", "stat_comments": "reacties", "stat_db": "database", "to_app": "Naar Spot++",
+    "redirect": "Je wordt over {count} seconden doorgestuurd.", "redirect_one": "Je wordt over 1 seconde doorgestuurd.", "redirect_other": "Je wordt over {count} seconden doorgestuurd."
+  },
+  "errors": {
+    "generic": "Er ging iets mis ({code}).", "boot": "Spot++ is niet bereikbaar.", "page_not_found": "Deze pagina bestaat niet",
+    "session_expired": "Je sessie is verlopen. Log opnieuw in.", "network": "Geen verbinding met Spot++.",
+    "unauthorized": "Je bent niet (meer) ingelogd.", "forbidden": "Daar heb je geen rechten voor.", "not_found": "Niet gevonden.",
+    "csrf": "Je sessie is verouderd. Vernieuw de pagina.", "bad_request": "Ongeldig verzoek.", "rate_limited": "Te veel verzoeken. Wacht even.",
+    "internal": "Interne fout. Kijk in de containerlogs.", "setup_done": "Spot++ is al ingericht.", "login_blocked": "Te veel pogingen. Probeer het over {seconds} seconden opnieuw.",
+    "setup_token": "De setup-code klopt niet. Je vindt hem in de containerlogs.", "weak_password": "Kies een wachtwoord van minimaal {min} tekens.",
+    "username_taken": "Deze gebruikersnaam bestaat al.", "bad_username": "Gebruikersnaam: 2 tot 32 tekens, letters, cijfers, punt, streepje of underscore.",
+    "last_admin": "De laatste beheerder kan niet worden verwijderd of gedegradeerd.", "invalid_login": "Gebruikersnaam of wachtwoord klopt niet.",
+    "link_invalid": "Deze link is verlopen of al gebruikt.", "account_disabled": "Dit account is uitgeschakeld.", "bad_pref": "Ongeldige voorkeur.",
+    "wrong_password": "Je huidige wachtwoord klopt niet.", "bad_query": "Deze zoekopdracht kan niet worden uitgevoerd.",
+    "nzb_unavailable": "De NZB van deze spot staat niet (meer) op je Usenet-server.", "usenet_timeout": "Usenet reageerde niet op tijd.",
+    "usenet_error": "Fout bij je Usenet-server.", "nzb_invalid": "De NZB kon niet worden gelezen.", "no_client": "Er is geen downloadclient ingesteld.",
+    "client_auth": "De downloadclient weigerde de API-sleutel of het wachtwoord.", "client_down": "De downloadclient is niet bereikbaar.",
+    "bad_comment": "Schrijf een reactie van maximaal 4.000 tekens.", "bad_report": "Kies een reden.", "posting_not_allowed": "Je Usenet-server staat posten niet toe. Stel een aparte postserver in.",
+    "usenet_auth": "De Usenet-server weigerde de inloggegevens.", "retrieve_busy": "Er loopt al een retrieve.", "setup_incomplete": "De eerste retrieve is nog niet klaar.",
+    "not_running": "Er loopt geen taak van deze soort.", "no_server": "Er is geen nieuwsserver ingesteld.", "test_get": "NZB's downloaden kan niet in de test.",
+    "bad_setting": "Ongeldige waarde voor {field}.", "self_demote": "Je kunt je eigen account niet uitschakelen of je beheerdersrol afnemen.",
+    "self_delete": "Je kunt je eigen account niet verwijderen."
+  },
+  "help": {
+    "intro": "Uitleg over het gebruiken en instellen van Spot++.", "search": "Zoek in de help", "topics": "Onderwerpen", "no_match": "Geen onderwerpen gevonden.",
+    "start": { "title": "Aan de slag", "body": "<p>Spot++ haalt spots op van je eigen Usenet-provider en bewaart ze in een lokale index. Na de installatie loopt automatisch een retrieve volgens het schema; met <b>Nu ophalen</b> in de zijbalk start je er zelf een.</p><p>Zoek via de zoekbalk (<span class=\"kbd\">/</span>), filter met de knoppen onder de zoekbalk en open een spot met <span class=\"kbd\">Enter</span>. Met <span class=\"kbd\">?</span> zie je alle sneltoetsen.</p>" },
+    "retrieve": { "title": "De eerste retrieve", "body": "<p>Bij de installatie kies je een startdatum. Spot++ zoekt het eerste artikel op of na die datum (met twee dagen marge) en haalt daarna op: headers, volledige spots, reacties en spammeldingen. Tot slot wordt de zoekindex geoptimaliseerd.</p><p>Het percentage is gebaseerd op het aantal doorlopen <b>berichten</b>; dat aantal geeft de server vooraf. Het aantal <b>spots</b> is dat niet, omdat niet elk bericht een geldige spot is. Na elk blok slaat Spot++ een checkpoint op in dezelfde transactie als de spots; na een herstart gaat het daar verder. Een onderbroken retrieve geldt nooit als geslaagd.</p>" },
+    "searching": { "title": "Zoeken", "body": "<p>Spot++ zoekt strikt: een spot verschijnt alleen als <b>elk</b> zoekwoord letterlijk voorkomt. Standaard zoekt Spot++ alleen in de titel. Met <b>Zoeken in</b> naast het zoekveld voeg je poster, tag, omschrijving, releasenaam of reacties toe; je keuze kun je als standaard bewaren.</p><p>Woorden van één tot drie tekens moeten aan het begin van een woord staan; langere woorden mogen ook midden in een woord staan. In de omschrijving en reacties telt alleen het begin van woorden. Extra: <span class=\"mono\">\"exacte zin\"</span>, <span class=\"mono\">-uitsluiten</span>, <span class=\"mono\">poster:naam</span>, <span class=\"mono\">cat:series</span>, <span class=\"mono\">&gt;4gb</span>, <span class=\"mono\">&lt;700mb</span>. Een spellingsuggestie verschijnt alleen als er niets gevonden is, en alleen als die suggestie wel resultaten geeft.</p>" },
+    "prowlarr": { "title": "Spot++ koppelen aan Prowlarr", "body": "<ol class=\"steplist\"><li><span>Maak in Spot++ een gebruiker met de rol <b>Alleen API</b> (Gebruikers › Gebruiker toevoegen) en kopieer de API-sleutel die je één keer te zien krijgt.</span></li><li><span>Ga in Prowlarr naar <b>Indexers › Add Indexer</b> en kies <b>Generic Newznab</b>.</span></li><li><span>Vul bij <b>URL</b> het adres van Spot++ in, bijvoorbeeld <span class=\"mono\">http://spotpp:8384</span> als beide containers in hetzelfde Docker-netwerk zitten. Laat <b>API Path</b> op <span class=\"mono\">/api</span> staan.</span></li><li><span>Plak de API-sleutel bij <b>API Key</b>. Kies de categorieën; Prowlarr haalt de lijst op via <span class=\"mono\">t=caps</span>.</span></li><li><span>Klik op <b>Test</b> en daarna op <b>Save</b>. Prowlarr synchroniseert Spot++ naar Sonarr, Radarr en Lidarr.</span></li></ol><p>Zie je in Radarr geen resultaten terwijl de spot wel bestaat? Open de spot en kijk bij <b>Zo ziet je Arr-stack deze spot</b> of er een IMDb-ID herkend is.</p>" },
+    "arr": { "title": "Rechtstreeks in Sonarr of Radarr", "body": "<p>Zonder Prowlarr voeg je Spot++ toe via <b>Settings › Indexers › Add › Newznab › Custom</b>. Gebruik dezelfde URL en API-sleutel. Voor Radarr kies je categorieën <span class=\"mono\">2040, 2045</span> en voor Sonarr <span class=\"mono\">5030, 5040, 5045</span>.</p><p>Zoeken via de API gebruikt de titel en de releasenaam. Zoeken op IMDb-, TVDB- of TVMaze-ID gebruikt wat Spot++ in de spot heeft herkend; er gaan geen verzoeken naar externe diensten.</p>" },
+    "apikey": { "title": "API-sleutel", "body": "<p>Je eigen sleutel beheer je onder <b>Arr &amp; API</b>. De sleutel wordt alleen gehasht opgeslagen en is na het aanmaken één keer volledig te zien. Een nieuwe sleutel maken trekt de oude direct in.</p>" },
+    "client": { "title": "Downloadclient", "body": "<p>Een beheerder stelt SABnzbd of NZBGet in via <b>Instellingen › Downloadclient</b>. Spot++ haalt de NZB op van Usenet en stuurt hem naar de client, met de categorie uit de categoriemapping en de releasenaam als downloadnaam. De voortgang komt uit de API van de client.</p><p>Zonder client kun je NZB-bestanden opslaan.</p>" },
+    "incognito": { "title": "Incognito", "body": "<p>In incognitomodus bewaart Spot++ geen kijk- of downloadgeschiedenis en geen recente zoekopdrachten. Downloads gaan normaal naar je client; Spot++ onthoudt alleen in het geheugen dat er een opdracht is, zonder titel. Reacties in incognito worden met een eenmalige sleutel en de naam “Anoniem” geplaatst.</p><p>Je downloadclient, je Usenet-provider en een eventuele reverse proxy houden wel hun eigen logs bij.</p>" },
+    "users": { "title": "Gebruikersbeheer", "body": "<p>Spot++ verstuurt geen e-mail. Een nieuwe gebruiker of een vergeten wachtwoord los je op met een eenmalige link die 24 uur geldig is; die maak je als beheerder aan onder <b>Gebruikers</b>. Gebruikers met de rol <b>Alleen API</b> loggen niet in en krijgen direct een sleutel.</p>" },
+    "backup": { "title": "Back-ups en terugzetten", "body": "<p>Spot++ maakt dagelijks een consistente kopie van de database in <span class=\"mono\">/data/backups</span> (in te stellen onder Instellingen › Opslag &amp; back-up) en altijd vóór een migratie naar een nieuwer schema.</p><p>Terugzetten: stop de container, kopieer het back-upbestand naar <span class=\"mono\">/data/spotpp.db</span>, verwijder <span class=\"mono\">spotpp.db-wal</span> en <span class=\"mono\">spotpp.db-shm</span> als ze bestaan en start de container. Gebruik dezelfde encryptiesleutel, anders moeten de wachtwoorden opnieuw worden ingevuld.</p>" },
+    "security": { "title": "Beveiliging en de sleutel", "body": "<p>Wachtwoorden van gebruikers worden gehasht met Argon2id. Wachtwoorden en API-sleutels van je provider en downloadclient worden versleuteld met AES-256-GCM. De sleutel komt uit de Docker-secret <span class=\"mono\">/run/secrets/spotpp_master_key</span>; zonder secret maakt Spot++ een sleutel in <span class=\"mono\">/data/keys</span>.</p><p>Sleutel vervangen: zet het nieuwe secret klaar, herstart de container en vul daarna de wachtwoorden en API-sleutels opnieuw in onder Instellingen. Spot++ meldt welke geheimen het met de nieuwe sleutel niet kan lezen.</p><p>Draai je Spot++ achter een reverse proxy, vul dan het adres van de proxy in onder <b>Vertrouwde reverse proxy</b>, zodat inlogpogingen per echt IP-adres worden geteld en cookies als Secure worden gemarkeerd.</p>" },
+    "devserver": { "title": "Testen zonder Usenet", "body": "<p>Voor ontwikkeling en tests bevat de image een kleine nieuwsserver met gegenereerde testspots: <span class=\"mono\">spotpp devnntp -addr 0.0.0.0:1119 -spots 300</span>. Stel daarna in de wizard deze server in zonder TLS. Alle spots zijn duidelijk gemarkeerd als testdata.</p>" },
+    "problems": { "title": "Problemen oplossen", "body": "<p><b>Retrieve mislukt met “too many connections”.</b> Je provider staat niet meer gelijktijdige verbindingen toe. Verlaag het aantal connections voor onderhoud, of laat je downloadclient er minder gebruiken.</p><p><b>Prowlarr meldt “Unable to connect to indexer”.</b> Controleer of Prowlarr Spot++ via het Docker-netwerk bereikt (containernaam in plaats van localhost) en of de API-sleutel klopt.</p><p><b>Reacties plaatsen lukt niet.</b> Niet elke provider staat posten toe. Stel onder Instellingen › Spotnet-server een aparte server voor posten in.</p><p><b>Geen afbeelding bij een spot.</b> Oude afbeeldingen verdwijnen van Usenet. Spot++ onthoudt dat en probeert het na een dag opnieuw.</p>" }
+  }
+}
