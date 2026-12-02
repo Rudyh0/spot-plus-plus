@@ -3,6 +3,8 @@
   import Toasts from './components/Toasts.svelte'
   import Dialogs from './components/Dialogs.svelte'
   import PreviewDrawer from './components/PreviewDrawer.svelte'
+  import HoverZoom from './components/HoverZoom.svelte'
+  import Lightbox from './components/Lightbox.svelte'
   import Login from './views/Login.svelte'
   import Setup from './views/Setup.svelte'
   import FirstRetrieve from './views/FirstRetrieve.svelte'
@@ -164,4 +166,6 @@
   {#if ui.drawer?.kind === 'preview'}<PreviewDrawer id={ui.drawer.id} />{/if}
 {/if}
 <Dialogs />
+<HoverZoom />
+{#if ui.lightbox}<Lightbox id={ui.lightbox.id} title={ui.lightbox.title} />{/if}
 <Toasts />

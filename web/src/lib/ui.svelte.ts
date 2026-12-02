@@ -18,6 +18,10 @@ export const ui = $state({
   dialog: null as Dialog | null,
   drawer: null as null | { kind: 'preview'; id: number } | { kind: 'filters' },
   menu: '' as string,
+  /** Enlarged image next to a thumbnail the mouse rests on. */
+  zoom: null as null | { id: number; left: number; top: number; right: number; bottom: number },
+  /** Image of a spot shown large in the middle of the screen. */
+  lightbox: null as null | { id: number; title: string },
 })
 
 export function closeDialog() {

@@ -129,7 +129,7 @@
       {/if}
     </div>
     <div class="dhero">
-      <Thumb {spot} size="full" class="poster" reveal={revealed} onclick={() => (revealed = true)} title={blurred ? t('spot.reveal') : ''} />
+      <Thumb {spot} size="full" class="poster" reveal={revealed} onclick={spot.has_image || blurred ? () => { if (blurred && !revealed) revealed = true; else if (spot && spot.has_image) ui.lightbox = { id: spot.id, title: spot.title } } : undefined} title={blurred && !revealed ? t('spot.reveal') : spot.has_image ? t('spot.enlarge') : ''} />
       <div class="stack g16">
         <div class="stack g8"><span class="sub">{lang(app.catalog!.categories[spot.category])} › {typeOf(spot)}{genres(spot).length ? ' › ' + genres(spot).join(', ') : ''}</span><h1 class="dtitle">{spot.title}</h1>{#if spot.tag}<p class="sub" style="font-size:15px">{spot.tag}</p>{/if}</div>
         <div class="chips">{#if spot.adult}<span class="pill pill-warn">18+</span>{/if}{#each chips(spot, true) as c (c)}<span class="pill">{c}</span>{/each}{#if spot.reports}<span class="pill pill-bad"><Icon name="flag" size={12} />{t('spot.reports', { count: spot.reports })}</span>{/if}</div>

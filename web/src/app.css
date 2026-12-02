@@ -180,9 +180,9 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
 .menu .mh{padding:8px 10px 4px;color:var(--muted);font-size:12px;font-weight:600}
 
 /* ---------- Spotbrowser ---------- */
-.searchhero{position:relative}
-.searchhero input{height:48px;width:100%;padding:0 120px 0 46px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);font-size:16px}
-.searchhero input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.searchhero{position:relative;z-index:30}
+.searchhero>input{height:48px;width:100%;padding:0 120px 0 46px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);font-size:16px}
+.searchhero>input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 .searchhero svg.lead{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--muted)}
 .searchhero .right{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;gap:4px}
 .suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;padding:6px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-lg)}
@@ -475,7 +475,7 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
   .catgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .catbtn{padding:10px 12px}.catbtn .v{font-size:17px}.catbtn .v small{display:block;margin:0;font-size:11.5px}
   /* Spotbrowser */
-  .searchhero input{height:46px;font-size:16px;padding-right:14px}
+  .searchhero>input{height:46px;font-size:16px;padding-right:14px}
   .searchhero .right{display:none}
   .fbar{flex-wrap:nowrap;overflow-x:auto;margin:12px -14px 0;padding:0 14px 4px;scrollbar-width:none}
   .fbar::-webkit-scrollbar{display:none}
@@ -566,3 +566,13 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
 .thumb,.poster{overflow:hidden}
 input[type=search]::-webkit-search-cancel-button{display:none}
 .fpill:disabled{opacity:.45;cursor:not-allowed}
+
+/* Enlarged image on hover, and the lightbox on the spot page */
+.hoverzoom{position:fixed;z-index:80;max-width:320px;max-height:460px;border-radius:var(--radius-md);overflow:hidden;background:var(--surface-3);border:1px solid var(--border-strong);box-shadow:var(--shadow-lg);pointer-events:none;opacity:0;transition:opacity .12s}
+.hoverzoom.on{opacity:1}
+.hoverzoom img{display:block;max-width:320px;max-height:460px;width:auto;height:auto}
+.lightbox{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:56px 16px 24px;background:color-mix(in srgb,#000 82%,transparent);animation:fade .15s;cursor:zoom-out}
+.lightbox img{max-width:min(92vw,1000px);max-height:calc(100vh - 96px);width:auto;height:auto;border-radius:var(--radius-md);box-shadow:var(--shadow-lg);cursor:default;background:var(--surface-3)}
+.lightbox .lb-close{position:absolute;top:12px;right:12px;width:40px;height:40px;background:var(--surface);border:1px solid var(--border-strong);color:var(--text)}
+.lightbox .lb-msg{color:#fff;font-size:15px}
+@media (prefers-reduced-motion:reduce){.hoverzoom{transition:none}.lightbox{animation:none}}

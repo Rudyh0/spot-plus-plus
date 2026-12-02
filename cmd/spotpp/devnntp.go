@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"math/rand/v2"
 	"os"
 	"os/signal"
@@ -58,12 +62,24 @@ func devNNTP(args []string) error {
 		nzb := []byte(`<?xml version="1.0" encoding="UTF-8"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="test" date="` + strconv.FormatInt(stamp.Unix(), 10) + `" subject="&quot;testdata.` + strconv.Itoa(i) + `.part01.rar&quot; yEnc (1/2)"><groups><group>alt.binaries.test</group></groups><segments><segment bytes="716800" number="1">t` + strconv.Itoa(i) + `a@test</segment><segment bytes="716800" number="2">t` + strconv.Itoa(i) + `b@test</segment></segments></file></nzb>`)
 		nzbID := "nzb" + strconv.Itoa(i) + "." + strconv.Itoa(r.IntN(1e9)) + "@spot.net"
 		srv.Add("alt.binaries.ftd", nzbID, []string{"Subject: nzb", "From: test <test@spot.net>", "Date: " + stamp.UTC().Format(time.RFC1123Z), "Message-ID: <" + nzbID + ">"}, spotnet.BuildBinary(spotnet.CompressNZB(nzb)))
-		a, err := spotnet.BuildSpot(signer, spotnet.SpotSpec{
+		spec := spotnet.SpotSpec{
 			Title: title, Tag: "test", Poster: []string{"Testposter", "Spotter", "Retro"}[i%3],
 			Description: "Dit is een testspot van de Spot++-ontwikkelserver.\n[b]Geen echte inhoud.[/b]",
 			Category:    k.cat, Subcats: k.subcats, Size: int64(r.IntN(20000)+50) << 20, Stamp: stamp,
 			NZBSegments: []string{nzbID},
-		})
+		}
+		// Two in three spots get a test card as image (portrait or
+		// landscape), so thumbnails, hover zoom and the lightbox can be tried.
+		if i%3 != 2 {
+			w, h := 400, 600
+			if i%3 == 1 {
+				w, h = 640, 400
+			}
+			imgID := "img" + strconv.Itoa(i) + "." + strconv.Itoa(r.IntN(1e9)) + "@spot.net"
+			srv.Add("alt.binaries.ftd", imgID, []string{"Subject: image", "From: test <test@spot.net>", "Date: " + stamp.UTC().Format(time.RFC1123Z), "Message-ID: <" + imgID + ">"}, spotnet.BuildBinary(testCard(w, h, i)))
+			spec.ImageSegments, spec.ImageW, spec.ImageH = []string{imgID}, w, h
+		}
+		a, err := spotnet.BuildSpot(signer, spec)
 		if err != nil {
 			return err
 		}
@@ -89,4 +105,23 @@ func devNNTP(args []string) error {
 	<-ch
 	srv.Close()
 	return nil
+}
+
+// testCard draws a plain test image: a colour gradient with stripes, a
+// different hue for every spot. It is clearly not a real cover.
+func testCard(w, h, n int) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	base := uint8(n * 47)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c := color.RGBA{base + uint8(x*120/w), uint8(60 + y*140/h), 255 - base, 255}
+			if (x+y)/24%2 == 0 {
+				c.R, c.G, c.B = c.R/2+40, c.G/2+40, c.B/2+40
+			}
+			img.Set(x, y, c)
+		}
+	}
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, img, &jpeg.Options{Quality: 80})
+	return b.Bytes()
 }

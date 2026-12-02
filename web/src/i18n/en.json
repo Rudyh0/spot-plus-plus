@@ -100,7 +100,9 @@
     "more_fields": "Search more fields", "col_spot": "Spot", "col_size": "Size", "col_posted": "Posted", "load_more": "Load more",
     "shown_of": "{shown} of {total}", "end": "End of the results", "live_hint": "Results update immediately", "show_results": "Show {count} results"
   },
+  "image": { "enlarged": "Image of {title}", "close": "Close (Esc)", "unavailable": "The image could not be loaded." },
   "spot": {
+    "enlarge": "Click to enlarge",
     "new_since": "New since your last visit", "verified": "Signature verified", "verified_short": "Verified",
     "snippet_in": "In {field}:", "reports": "{count} reports", "reports_one": "1 report", "reports_other": "{count} reports",
     "preview": "Quick preview", "download": "Download", "favorite": "Favorite", "poster": "Poster", "posted": "Posted", "size": "Size",

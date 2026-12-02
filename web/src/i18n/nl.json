@@ -100,7 +100,9 @@
     "more_fields": "In meer velden zoeken", "col_spot": "Spot", "col_size": "Grootte", "col_posted": "Geplaatst", "load_more": "Meer laden",
     "shown_of": "{shown} van {total}", "end": "Einde van de resultaten", "live_hint": "Resultaten werken direct bij", "show_results": "{count} resultaten tonen"
   },
+  "image": { "enlarged": "Afbeelding van {title}", "close": "Sluiten (Esc)", "unavailable": "De afbeelding kon niet worden geladen." },
   "spot": {
+    "enlarge": "Klik om te vergroten",
     "new_since": "Nieuw sinds je laatste bezoek", "verified": "Handtekening geverifieerd", "verified_short": "Geverifieerd",
     "snippet_in": "In {field}:", "reports": "{count} meldingen", "reports_one": "1 melding", "reports_other": "{count} meldingen",
     "preview": "Snelle preview", "download": "Downloaden", "favorite": "Favoriet", "poster": "Poster", "posted": "Geplaatst", "size": "Grootte",

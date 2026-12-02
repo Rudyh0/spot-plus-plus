@@ -310,7 +310,7 @@
     <input id="hq" bind:this={qInput} type="search" enterkeyhint="search" placeholder={t('search.placeholder')} aria-label={t('search.label')} autocomplete="off" bind:value={browse.q} oninput={onInput} onfocus={() => (showSug = true)} onkeydown={qKey} />
     <div class="right">
       <div class="popwrap fieldsel" style="position:relative">
-        <button class="btn btn-ghost btn-sm" onclick={() => (pop = pop === 'fields' ? '' : 'fields')} aria-expanded={pop === 'fields'} title={t('search.fields_title')}>{t('search.in', { fields: fieldsSummary })}<Icon name="chevD" size={14} sw={2} /></button>
+        <button class="btn btn-ghost btn-sm" onclick={() => { pop = pop === 'fields' ? '' : 'fields'; showSug = false }} aria-expanded={pop === 'fields'} title={t('search.fields_title')}>{t('search.in', { fields: fieldsSummary })}<Icon name="chevD" size={14} sw={2} /></button>
         {#if pop === 'fields'}
           <div class="fpop" role="dialog" aria-label={t('search.fields_title')}>
             <div class="mh" style="padding:8px 8px 4px;color:var(--muted);font-size:12px;font-weight:600">{t('search.fields_title')}</div>
