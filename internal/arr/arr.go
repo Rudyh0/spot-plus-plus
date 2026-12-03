@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -30,8 +31,10 @@ const (
 const (
 	StateAdded  = "added"  // newly added to the library
 	StateExists = "exists" // already in the library
-	StateNoID   = "no_id"  // the spot has no ID to recognize it by
-	StateFailed = "failed" // the arr app could not be reached or refused
+	StateNoID   = "no_id"  // the spot has no ID and no name to recognize it by
+	// StateNoMatch: no ID, and searching by name gave no single exact match.
+	StateNoMatch = "no_match"
+	StateFailed  = "failed" // the arr app could not be reached or refused
 )
 
 // Errors.
@@ -224,6 +227,11 @@ type Spot struct {
 	TVDB    int
 	Season  int // -1 = unknown
 	Episode int // -1 = unknown
+	// Without an ID the film or series is looked up by name: Names are the
+	// names taken from the spot title and release name, Year the year in
+	// them (0 = unknown).
+	Names []string
+	Year  int
 }
 
 // Result tells what Ensure did.
@@ -232,6 +240,8 @@ type Result struct {
 	State string `json:"state"`
 	Title string `json:"title,omitempty"`
 	Error string `json:"error,omitempty"`
+	// ByTitle: found by name and year, not by an IMDb or TVDB link.
+	ByTitle bool `json:"by_title,omitempty"`
 }
 
 // Ensure makes sure the film or series is in the library. For a series it
@@ -254,28 +264,40 @@ func (c *Client) Ensure(ctx context.Context, s Spot, background func(func(contex
 }
 
 func (c *Client) ensureMovie(ctx context.Context, s Spot) (Result, error) {
-	if s.IMDb == "" {
-		return Result{State: StateNoID}, nil
-	}
 	var movie map[string]any
-	if err := c.do(ctx, http.MethodGet, "/movie/lookup/imdb", url.Values{"imdbId": {"tt" + s.IMDb}}, nil, &movie); err != nil {
-		var ae *APIError
-		if errors.As(err, &ae) && ae.Status == http.StatusNotFound {
+	byTitle := false
+	if s.IMDb != "" {
+		if err := c.do(ctx, http.MethodGet, "/movie/lookup/imdb", url.Values{"imdbId": {"tt" + s.IMDb}}, nil, &movie); err != nil {
+			var ae *APIError
+			if !errors.As(err, &ae) || ae.Status != http.StatusNotFound {
+				return Result{}, err
+			}
+			movie = nil
+		}
+	}
+	if num(movie["tmdbId"]) == 0 {
+		// No (usable) IMDb link: look the film up by name and year. A film
+		// needs its year, as many films share a name.
+		if len(s.Names) == 0 {
 			return Result{State: StateNoID}, nil
 		}
-		return Result{}, err
+		if s.Year == 0 {
+			return Result{State: StateNoMatch, Title: s.Names[0]}, nil
+		}
+		m, err := c.lookupByName(ctx, "/movie/lookup", s.Names, s.Year, true)
+		if err != nil || m == nil {
+			return Result{State: StateNoMatch, Title: fmt.Sprintf("%s (%d)", s.Names[0], s.Year)}, err
+		}
+		movie, byTitle = m, true
 	}
 	tmdb := num(movie["tmdbId"])
-	title, _ := movie["title"].(string)
-	if tmdb == 0 {
-		return Result{State: StateNoID}, nil
-	}
+	title := withYear(str(movie["title"]), num(movie["year"]))
 	var existing []map[string]any
 	if err := c.do(ctx, http.MethodGet, "/movie", url.Values{"tmdbId": {strconv.Itoa(tmdb)}}, nil, &existing); err != nil {
 		return Result{}, err
 	}
 	if len(existing) > 0 {
-		return Result{State: StateExists, Title: title}, nil
+		return Result{State: StateExists, Title: title, ByTitle: byTitle}, nil
 	}
 	movie["qualityProfileId"] = c.Cfg.QualityProfile
 	movie["rootFolderPath"] = c.Cfg.RootFolder
@@ -287,11 +309,11 @@ func (c *Client) ensureMovie(ctx context.Context, s Spot) (Result, error) {
 	delete(movie, "id")
 	if err := c.do(ctx, http.MethodPost, "/movie", nil, movie, nil); err != nil {
 		if alreadyAdded(err) {
-			return Result{State: StateExists, Title: title}, nil
+			return Result{State: StateExists, Title: title, ByTitle: byTitle}, nil
 		}
 		return Result{}, err
 	}
-	return Result{State: StateAdded, Title: title}, nil
+	return Result{State: StateAdded, Title: title, ByTitle: byTitle}, nil
 }
 
 func (c *Client) ensureSeries(ctx context.Context, s Spot, background func(func(context.Context))) (Result, error) {
@@ -301,26 +323,36 @@ func (c *Client) ensureSeries(ctx context.Context, s Spot, background func(func(
 		term = "tvdb:" + strconv.Itoa(s.TVDB)
 	case s.IMDb != "":
 		term = "imdb:tt" + s.IMDb
-	default:
-		return Result{State: StateNoID}, nil
 	}
-	var found []map[string]any
-	if err := c.do(ctx, http.MethodGet, "/series/lookup", url.Values{"term": {term}}, nil, &found); err != nil {
-		return Result{}, err
-	}
-	// Only a result that carries the same ID counts: no guessing by title.
 	var series map[string]any
-	for _, f := range found {
-		if (s.TVDB > 0 && num(f["tvdbId"]) == s.TVDB) || (s.TVDB == 0 && s.IMDb != "" && strings.TrimPrefix(str(f["imdbId"]), "tt") == s.IMDb) {
-			series = f
-			break
+	if term != "" {
+		var found []map[string]any
+		if err := c.do(ctx, http.MethodGet, "/series/lookup", url.Values{"term": {term}}, nil, &found); err != nil {
+			return Result{}, err
+		}
+		// Only a result that carries the same ID counts.
+		for _, f := range found {
+			if (s.TVDB > 0 && num(f["tvdbId"]) == s.TVDB) || (s.TVDB == 0 && s.IMDb != "" && strings.TrimPrefix(str(f["imdbId"]), "tt") == s.IMDb) {
+				series = f
+				break
+			}
 		}
 	}
+	byTitle := false
 	if series == nil {
-		return Result{State: StateNoID}, nil
+		// No (usable) link: look the series up by name, and by year when
+		// the spot has one.
+		if len(s.Names) == 0 {
+			return Result{State: StateNoID}, nil
+		}
+		m, err := c.lookupByName(ctx, "/series/lookup", s.Names, s.Year, false)
+		if err != nil || m == nil {
+			return Result{State: StateNoMatch, Title: withYear(s.Names[0], s.Year)}, err
+		}
+		series, byTitle = m, true
 	}
 	tvdb := num(series["tvdbId"])
-	title := str(series["title"])
+	title := withYear(str(series["title"]), num(series["year"]))
 	var existing []map[string]any
 	if err := c.do(ctx, http.MethodGet, "/series", url.Values{"tvdbId": {strconv.Itoa(tvdb)}}, nil, &existing); err != nil {
 		return Result{}, err
@@ -328,7 +360,7 @@ func (c *Client) ensureSeries(ctx context.Context, s Spot, background func(func(
 	if len(existing) > 0 {
 		id := num(existing[0]["id"])
 		c.later(background, id, s)
-		return Result{State: StateExists, Title: title}, nil
+		return Result{State: StateExists, Title: title, ByTitle: byTitle}, nil
 	}
 	monitor := c.Cfg.Monitor
 	if monitor == "" {
@@ -350,12 +382,12 @@ func (c *Client) ensureSeries(ctx context.Context, s Spot, background func(func(
 	var added map[string]any
 	if err := c.do(ctx, http.MethodPost, "/series", nil, series, &added); err != nil {
 		if alreadyAdded(err) {
-			return Result{State: StateExists, Title: title}, nil
+			return Result{State: StateExists, Title: title, ByTitle: byTitle}, nil
 		}
 		return Result{}, err
 	}
 	c.later(background, num(added["id"]), s)
-	return Result{State: StateAdded, Title: title}, nil
+	return Result{State: StateAdded, Title: title, ByTitle: byTitle}, nil
 }
 
 func (c *Client) version(ctx context.Context) string {
@@ -423,4 +455,97 @@ func num(v any) int {
 func str(v any) string {
 	s, _ := v.(string)
 	return s
+}
+
+// lookupByName searches Radarr or Sonarr for a film or series by name and
+// returns it only when exactly one result matches exactly: the same name
+// (its title, original title or one of its alternative titles, ignoring
+// case, accents and punctuation) and the same year. A film or series one
+// year off still counts when no other result does: release years and
+// first-aired years often differ by a year. Without a year (series only)
+// the name must match exactly one result. Anything else returns nil:
+// adding the wrong film is worse than adding none.
+func (c *Client) lookupByName(ctx context.Context, path string, names []string, year int, movie bool) (map[string]any, error) {
+	want := map[string]bool{}
+	for _, n := range names {
+		if k := normName(n); k != "" {
+			want[k] = true
+		}
+	}
+	seen := map[int]bool{}
+	var exact, near, noYear []map[string]any
+	for _, n := range names {
+		var found []map[string]any
+		if err := c.do(ctx, http.MethodGet, path, url.Values{"term": {n}}, nil, &found); err != nil {
+			return nil, err
+		}
+		for _, f := range found {
+			id := num(f["tmdbId"])
+			if !movie {
+				id = num(f["tvdbId"])
+			}
+			if id == 0 || seen[id] || !nameMatches(f, want) {
+				continue
+			}
+			seen[id] = true
+			y := num(f["year"])
+			switch {
+			case year == 0:
+				noYear = append(noYear, f)
+			case y == year:
+				exact = append(exact, f)
+			case y == year-1 || y == year+1:
+				near = append(near, f)
+			}
+		}
+	}
+	for _, set := range [][]map[string]any{exact, near, noYear} {
+		if len(set) == 1 {
+			return set[0], nil
+		}
+		if len(set) > 1 {
+			return nil, nil // more than one film or series fits: do not guess
+		}
+	}
+	return nil, nil
+}
+
+func nameMatches(f map[string]any, want map[string]bool) bool {
+	if want[normName(str(f["title"]))] || want[normName(str(f["originalTitle"]))] {
+		return true
+	}
+	alts, _ := f["alternateTitles"].([]any)
+	for _, a := range alts {
+		if m, ok := a.(map[string]any); ok && want[normName(str(m["title"]))] {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	reNameApostrophe = regexp.MustCompile(`['’‘` + "`" + `]`)
+	reNameOther      = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+	accents          = strings.NewReplacer(
+		"à", "a", "á", "a", "â", "a", "ã", "a", "ä", "a", "å", "a", "æ", "ae",
+		"ç", "c", "è", "e", "é", "e", "ê", "e", "ë", "e",
+		"ì", "i", "í", "i", "î", "i", "ï", "i", "ñ", "n",
+		"ò", "o", "ó", "o", "ô", "o", "õ", "o", "ö", "o", "ø", "o", "œ", "oe",
+		"ù", "u", "ú", "u", "û", "u", "ü", "u", "ý", "y", "ÿ", "y", "ß", "ss")
+)
+
+// normName makes names comparable: "Amélie" and "Amelie", "Marvel's
+// Agents" and "Marvels Agents", "Fast & Furious" and "Fast and Furious".
+func normName(s string) string {
+	s = accents.Replace(strings.ToLower(s))
+	s = strings.ReplaceAll(s, "&", " and ")
+	s = reNameApostrophe.ReplaceAllString(s, "")
+	return strings.TrimSpace(reNameOther.ReplaceAllString(s, " "))
+}
+
+func withYear(title string, year int) string {
+	if year > 0 && title != "" {
+		return fmt.Sprintf("%s (%d)", title, year)
+	}
+	return title
 }

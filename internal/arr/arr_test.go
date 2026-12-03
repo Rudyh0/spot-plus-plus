@@ -54,6 +54,29 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		}
 		js(w, map[string]any{"title": "The Matrix", "tmdbId": 603, "year": 1999})
 	}))
+	// Search by name: Radarr answers with everything TMDB finds.
+	mux.HandleFunc("GET /api/v3/movie/lookup", auth(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("term") {
+		case "The Man with the Bag":
+			js(w, []map[string]any{
+				{"title": "The Man with the Bag", "tmdbId": 1001, "year": 2026},
+				{"title": "The Man with the Bag of Gold", "tmdbId": 1002, "year": 2026},
+				{"title": "The Man with the Bag", "tmdbId": 1003, "year": 1998},
+			})
+		case "Amelie":
+			js(w, []map[string]any{{"title": "Amélie", "originalTitle": "Le Fabuleux Destin d'Amélie Poulain", "tmdbId": 194, "year": 2001}})
+		case "A Quiet Place":
+			js(w, []map[string]any{{"title": "A Quiet Place", "tmdbId": 447332, "year": 2018}, {"title": "A Quiet Place: Day One", "tmdbId": 762441, "year": 2024}})
+		case "Steps":
+			js(w, []map[string]any{{"title": "Steps", "tmdbId": 2001, "year": 2026}, {"title": "Steps", "tmdbId": 2002, "year": 2026}})
+		case "In a Holidaze":
+			js(w, []map[string]any{{"title": "Holidaze", "tmdbId": 3001, "year": 2026, "alternateTitles": []map[string]any{{"title": "In a Holidaze"}}}})
+		case "Knowing":
+			js(w, []map[string]any{{"title": "Knowing", "tmdbId": 13811, "year": 2009}})
+		default:
+			js(w, []map[string]any{})
+		}
+	}))
 	mux.HandleFunc("GET /api/v3/movie", auth(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -85,6 +108,10 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 			js(w, []map[string]any{{"title": "Breaking Bad", "tvdbId": 81189, "imdbId": "tt0903747"}})
 		case "imdb:tt0903747":
 			js(w, []map[string]any{{"title": "Breaking Bad", "tvdbId": 81189, "imdbId": "tt0903747"}})
+		case "East of Eden":
+			js(w, []map[string]any{{"title": "East of Eden", "tvdbId": 9001, "year": 2026}, {"title": "East of Eden", "tvdbId": 9002, "year": 1981}})
+		case "Spangas":
+			js(w, []map[string]any{{"title": "SpangaS", "tvdbId": 80001, "year": 2007}})
 		case "imdb:tt1111111":
 			js(w, []map[string]any{{"title": "Iets anders", "tvdbId": 5, "imdbId": "tt2222222"}})
 		default:
@@ -142,14 +169,14 @@ func TestRadarr(t *testing.T) {
 		t.Fatalf("wrong key: %v", err)
 	}
 
-	if r := c.Ensure(ctx, Spot{Title: "Zonder ID"}, nil); r.State != StateNoID {
+	if r := c.Ensure(ctx, Spot{Title: "2160p"}, nil); r.State != StateNoID {
 		t.Fatalf("no id: %+v", r)
 	}
 	if r := c.Ensure(ctx, Spot{IMDb: "9999999"}, nil); r.State != StateNoID {
 		t.Fatalf("unknown id: %+v", r)
 	}
 	r := c.Ensure(ctx, Spot{IMDb: "0133093"}, nil)
-	if r.State != StateAdded || r.Title != "The Matrix" || r.App != Radarr {
+	if r.State != StateAdded || r.Title != "The Matrix (1999)" || r.App != Radarr || r.ByTitle {
 		t.Fatalf("add: %+v", r)
 	}
 	p := f.posted[0]
@@ -159,6 +186,45 @@ func TestRadarr(t *testing.T) {
 	}
 	if r := c.Ensure(ctx, Spot{IMDb: "0133093"}, nil); r.State != StateExists || len(f.posted) != 1 {
 		t.Fatalf("second time: %+v (%d posts)", r, len(f.posted))
+	}
+}
+
+// Without an IMDb link a film is found by name and year, and only when
+// exactly one film fits.
+func TestRadarrByName(t *testing.T) {
+	f := &fake{app: "Radarr"}
+	srv := f.server(t)
+	ctx := context.Background()
+	c := New(Radarr, Config{URL: srv.URL, APIKey: "key", QualityProfile: 4, RootFolder: "/media/films", Monitor: "movie"})
+	cases := []struct {
+		names []string
+		year  int
+		state string
+		title string
+		tmdb  int
+	}{
+		{[]string{"The Man with the Bag"}, 2026, StateAdded, "The Man with the Bag (2026)", 1001}, // not the 1998 film, not "of Gold"
+		{[]string{"Amelie"}, 2001, StateAdded, "Amélie (2001)", 194},                              // accents
+		{[]string{"In a Holidaze"}, 2026, StateAdded, "Holidaze (2026)", 3001},                    // alternative title
+		{[]string{"Knowing"}, 2010, StateAdded, "Knowing (2009)", 13811},                          // one year off
+		{[]string{"A Quiet Place"}, 2024, StateNoMatch, "", 0},                                    // 2018 film, and "Day One" is another name
+		{[]string{"Steps"}, 2026, StateNoMatch, "", 0},                                            // two films fit: no guess
+		{[]string{"Knowing"}, 0, StateNoMatch, "", 0},                                             // a film needs its year
+		{[]string{"Onbekend"}, 2026, StateNoMatch, "", 0},
+	}
+	for _, tc := range cases {
+		n := len(f.posted)
+		r := c.Ensure(ctx, Spot{Names: tc.names, Year: tc.year}, nil)
+		if r.State != tc.state || (tc.title != "" && (r.Title != tc.title || !r.ByTitle)) {
+			t.Errorf("%v %d: %+v", tc.names, tc.year, r)
+			continue
+		}
+		if tc.tmdb != 0 && (len(f.posted) != n+1 || f.posted[n]["tmdbId"].(float64) != float64(tc.tmdb)) {
+			t.Errorf("%v: posted %v", tc.names, f.posted[n:])
+		}
+		if tc.tmdb == 0 && len(f.posted) != n {
+			t.Errorf("%v: added something", tc.names)
+		}
 	}
 }
 
@@ -182,7 +248,7 @@ func TestSonarr(t *testing.T) {
 		go func() { defer wg.Done(); fn(ctx) }()
 	}
 	r := c.Ensure(ctx, Spot{TVDB: 81189, Season: 1, Episode: 2}, bg)
-	if r.State != StateAdded || r.Title != "Breaking Bad" {
+	if r.State != StateAdded || r.Title != "Breaking Bad" || r.ByTitle {
 		t.Fatalf("add: %+v", r)
 	}
 	wg.Wait()
@@ -194,6 +260,19 @@ func TestSonarr(t *testing.T) {
 	if len(f.monitors) != 1 || jsonNum(f.monitors[0]["episodeIds"]) != "[70]" {
 		t.Fatalf("monitored: %v", f.monitors)
 	}
+
+	// By name: with a year only the series of that year, without a year
+	// only when one series has the name.
+	if r := c.Ensure(ctx, Spot{Names: []string{"East of Eden"}, Year: 2026, Season: 1, Episode: -1}, nil); r.State != StateAdded || r.Title != "East of Eden (2026)" || !r.ByTitle || num(f.posted[len(f.posted)-1]["tvdbId"]) != 9001 {
+		t.Fatalf("by name with year: %+v", r)
+	}
+	if r := c.Ensure(ctx, Spot{Names: []string{"East of Eden"}, Season: 1, Episode: -1}, nil); r.State != StateNoMatch {
+		t.Fatalf("two series without a year: %+v", r)
+	}
+	if r := c.Ensure(ctx, Spot{Names: []string{"Spangas"}, Season: 5, Episode: 3}, nil); r.State != StateAdded || r.Title != "SpangaS (2007)" {
+		t.Fatalf("by name without year: %+v", r)
+	}
+	f.posted = f.posted[:1]
 
 	// Already there, found by IMDb: the whole season 2 is monitored.
 	r = c.Ensure(ctx, Spot{IMDb: "0903747", Season: 2, Episode: -1}, bg)

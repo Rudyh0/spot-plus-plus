@@ -35,7 +35,7 @@ export function arrTarget(spot: Spot): string {
   return a
 }
 
-type ArrResult = { app: string; state: 'added' | 'exists' | 'no_id' | 'failed'; title?: string; error?: string }
+type ArrResult = { app: string; state: 'added' | 'exists' | 'no_id' | 'no_match' | 'failed'; title?: string; error?: string; by_title?: boolean }
 
 export function closeDialog() {
   ui.dialog = null
@@ -82,7 +82,7 @@ export async function sendDownload(spot: Spot, name: string, category: string) {
     if (r.arr) {
       const appName = r.arr.app === 'sonarr' ? 'Sonarr' : 'Radarr'
       const ok = r.arr.state === 'added' || r.arr.state === 'exists'
-      toast(t('arrlink.result.' + r.arr.state, { app: appName, title: r.arr.title || spot.title }), ok ? {} : { kind: 'bad', sticky: r.arr.state === 'failed' })
+      toast(t('arrlink.result.' + r.arr.state + (ok && r.arr.by_title ? '_title' : ''), { app: appName, title: r.arr.title || spot.title }), ok ? {} : { kind: 'bad', sticky: r.arr.state === 'failed' })
     }
     void refreshBadges()
   } catch (e) {

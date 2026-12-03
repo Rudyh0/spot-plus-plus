@@ -517,7 +517,8 @@ func (a *API) ensureArr(ctx context.Context, app string, cfg settings.ArrApp, d 
 	c := arr.New(app, arr.Config{URL: cfg.URL, APIKey: key, QualityProfile: cfg.QualityProfile, RootFolder: cfg.RootFolder, Monitor: cfg.Monitor})
 	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	res := c.Ensure(actx, arr.Spot{Title: d.Title, IMDb: d.IMDb, TVDB: d.TVDB, Season: d.Season, Episode: d.Episode}, func(fn func(context.Context)) {
+	names, year := mediaNames(d)
+	res := c.Ensure(actx, arr.Spot{Title: d.Title, IMDb: d.IMDb, TVDB: d.TVDB, Season: d.Season, Episode: d.Episode, Names: names, Year: year}, func(fn func(context.Context)) {
 		go func() {
 			bctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
@@ -544,3 +545,31 @@ func (a *API) PublishDownload(userID int64, d *store.Download) {
 
 var _ = sql.ErrNoRows
 var _ = strconv.Itoa
+
+// mediaNames returns the names a film or series can be looked up by when
+// the spot has no IMDb or TVDB link: from the spot title and from the
+// release name, with the year in them (or the one recognized at import).
+func mediaNames(d *store.Detail) ([]string, int) {
+	var names []string
+	year := 0
+	for _, t := range []string{d.Title, d.Release} {
+		n, y := spotnet.MediaTitle(t)
+		if n == "" {
+			continue
+		}
+		if year == 0 {
+			year = y
+		}
+		dup := false
+		for _, o := range names {
+			dup = dup || strings.EqualFold(o, n)
+		}
+		if !dup {
+			names = append(names, n)
+		}
+	}
+	if year == 0 {
+		year = d.Year
+	}
+	return names, year
+}
