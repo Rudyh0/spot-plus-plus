@@ -37,7 +37,7 @@ export function arrTarget(spot: Spot): string {
 }
 
 /** A film or series Radarr or Sonarr suggests when the name gave no single match. */
-export type ArrCandidate = { id: number; title: string; year?: number; overview?: string; link?: string; in_library?: boolean; exact?: boolean }
+export type ArrCandidate = { id: number; title: string; year?: number; overview?: string; link?: string; poster?: string; in_library?: boolean; exact?: boolean }
 
 type ArrResult = { app: string; state: 'added' | 'exists' | 'no_id' | 'no_match' | 'failed'; title?: string; error?: string; by_title?: boolean; candidates?: ArrCandidate[] }
 

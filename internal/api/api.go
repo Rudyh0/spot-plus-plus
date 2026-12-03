@@ -176,6 +176,7 @@ func (a *API) Routes() http.Handler {
 	user("GET /api/v1/posters", auth.PermView, a.posters)
 	user("GET /api/v1/spots/{id}", auth.PermView, a.spotDetail)
 	user("GET /api/v1/arr/search", auth.PermDownload, a.arrSearch)
+	user("GET /api/v1/arr/poster", auth.PermDownload, a.arrPoster)
 	user("GET /api/v1/spots/{id}/comments", auth.PermView, a.spotComments)
 	user("GET /api/v1/spots/{id}/image", auth.PermView, a.spotImage)
 	user("GET /api/v1/spots/{id}/files", auth.PermView, a.spotFiles)

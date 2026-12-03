@@ -246,6 +246,7 @@ type Candidate struct {
 	Year      int    `json:"year,omitempty"`
 	Overview  string `json:"overview,omitempty"`
 	Link      string `json:"link,omitempty"`
+	Poster    string `json:"poster,omitempty"` // remote URL of the cover (TMDB or TVDB)
 	InLibrary bool   `json:"in_library,omitempty"`
 	// Exact: the name matches exactly (but the year does not, or more than
 	// one film or series has it).
@@ -587,7 +588,7 @@ func (c *Client) candidates(found []map[string]any, want map[string]bool, year i
 		if len(ov) > 280 {
 			ov = append(ov[:277], '…')
 		}
-		cand := Candidate{ID: id, Title: str(f["title"]), Year: num(f["year"]), Overview: string(ov), InLibrary: num(f["id"]) > 0, Exact: nameMatches(f, want)}
+		cand := Candidate{ID: id, Title: str(f["title"]), Year: num(f["year"]), Overview: string(ov), InLibrary: num(f["id"]) > 0, Exact: nameMatches(f, want), Poster: posterURL(f)}
 		if c.App == Radarr {
 			cand.Link = "https://www.themoviedb.org/movie/" + strconv.Itoa(id)
 		} else {
@@ -655,4 +656,20 @@ func withYear(title string, year int) string {
 		return fmt.Sprintf("%s (%d)", title, year)
 	}
 	return title
+}
+
+// posterURL returns the remote cover of a lookup result, small where the
+// image service offers sizes.
+func posterURL(f map[string]any) string {
+	u := str(f["remotePoster"])
+	if u == "" {
+		imgs, _ := f["images"].([]any)
+		for _, i := range imgs {
+			if m, ok := i.(map[string]any); ok && str(m["coverType"]) == "poster" {
+				u = str(m["remoteUrl"])
+				break
+			}
+		}
+	}
+	return strings.Replace(u, "image.tmdb.org/t/p/original/", "image.tmdb.org/t/p/w185/", 1)
 }

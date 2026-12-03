@@ -153,6 +153,7 @@
             <div class="pickitem" class:on={picked === c.id}>
               <label class="check" style="align-items:flex-start;gap:10px;flex:1;min-width:0;cursor:pointer">
                 <input type="radio" name="arrpick" checked={picked === c.id} onchange={() => (picked = c.id)} style="margin-top:3px" />
+                <span class="pickcover" aria-hidden="true">{#if c.poster}<img src={'/api/v1/arr/poster?u=' + encodeURIComponent(c.poster)} alt="" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />{/if}<Icon name={d.app === 'sonarr' ? 'tv' : 'film'} size={18} /></span>
                 <span class="stack g4" style="min-width:0">
                   <span class="t">{c.title}{c.year ? ` (${c.year})` : ''}{#if c.in_library} <span class="pill pill-ok">{t('arrpick.in_library', { app: arrApp })}</span>{/if}</span>
                   {#if c.overview}<span class="d">{c.overview}</span>{/if}

@@ -73,7 +73,7 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		case "Amelie":
 			js(w, []map[string]any{{"title": "Amélie", "originalTitle": "Le Fabuleux Destin d'Amélie Poulain", "tmdbId": 194, "year": 2001}})
 		case "A Quiet Place":
-			js(w, []map[string]any{{"title": "A Quiet Place", "tmdbId": 447332, "year": 2018}, {"title": "A Quiet Place: Day One", "tmdbId": 762441, "year": 2024}})
+			js(w, []map[string]any{{"title": "A Quiet Place", "tmdbId": 447332, "year": 2018, "remotePoster": "https://image.tmdb.org/t/p/original/q.jpg"}, {"title": "A Quiet Place: Day One", "tmdbId": 762441, "year": 2024}})
 		case "Steps":
 			js(w, []map[string]any{{"title": "Steps", "tmdbId": 2001, "year": 2026}, {"title": "Steps", "tmdbId": 2002, "year": 2026}})
 		case "In a Holidaze":
@@ -236,7 +236,7 @@ func TestRadarrByName(t *testing.T) {
 
 	// No single match: the suggestions come back, exact names first.
 	r := c.Ensure(ctx, Spot{Names: []string{"A Quiet Place"}, Year: 2024}, nil)
-	if len(r.Candidates) != 2 || r.Candidates[0].ID != 447332 || !r.Candidates[0].Exact || r.Candidates[1].Exact || r.Candidates[0].Link != "https://www.themoviedb.org/movie/447332" {
+	if len(r.Candidates) != 2 || r.Candidates[0].ID != 447332 || !r.Candidates[0].Exact || r.Candidates[1].Exact || r.Candidates[0].Link != "https://www.themoviedb.org/movie/447332" || r.Candidates[0].Poster != "https://image.tmdb.org/t/p/w185/q.jpg" {
 		t.Fatalf("candidates: %+v", r.Candidates)
 	}
 	if r := c.Ensure(ctx, Spot{Names: []string{"Steps"}, Year: 2026}, nil); len(r.Candidates) != 2 {
