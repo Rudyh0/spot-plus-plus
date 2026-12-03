@@ -3,6 +3,7 @@
   // (no generated pictures that could pass for the real image). A thumbnail
   // the mouse rests on shows an enlarged image next to it (HoverZoom).
   import Icon from './Icon.svelte'
+  import { catIcon } from '../lib/icons'
   import { pref } from '../lib/state.svelte'
   import { ui } from '../lib/ui.svelte'
   let { spot, size = 'thumb', style = '', class: cls = 'thumb', reveal = false, onclick, title = '', label = '' }: {
@@ -19,7 +20,7 @@
   let failed = $state(false)
   let el = $state<HTMLDivElement>()
   let timer = 0
-  const icon = $derived(spot.category === 1 ? 'box' : spot.category === 2 ? 'grid' : spot.category === 3 ? 'box' : spot.z === 'z2' ? 'file' : 'image')
+  const icon = $derived(catIcon(spot.category <= 1 ? spot.category + (spot.z || '') : String(spot.category)))
   const blur = $derived(spot.adult && !reveal && pref('blur_adult', true))
   const zoomable = $derived(size === 'thumb' && spot.has_image && !failed && !blur)
   const canHover = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches

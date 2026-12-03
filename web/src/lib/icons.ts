@@ -1,5 +1,17 @@
 // Icon paths from the approved prototype (24×24, stroke unless "fill:").
 export const ICONS: Record<string, string> = {
+  // Categories.
+  film:'<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/>',
+  tv:'<rect x="3" y="7" width="18" height="12.5" rx="2"/><path d="m8.5 3.5 3.5 3.5 3.5-3.5"/>',
+  book:'<path d="M5 18.5V5.5a2 2 0 0 1 2-2h12v14.5H7a2 2 0 0 0-2 2 2 2 0 0 0 2 2h12"/>',
+  heart:'<path d="M12 19.5s-7.5-4.3-7.5-9.7A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4c0 5.4-7.5 9.7-7.5 9.7z"/>',
+  music:'<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  disc:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.5a5.5 5.5 0 0 0-5.5 5.5"/>',
+  headphones:'<path d="M4 17v-4a8 8 0 0 1 16 0v4"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.5"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.5"/>',
+  mic:'<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
+  audiobook:'<path d="M5 18.5V5.5a2 2 0 0 1 2-2h12v14.5H7a2 2 0 0 0-2 2 2 2 0 0 0 2 2h12"/><path d="M10 9v4M12.5 7.5v7M15 9v4"/>',
+  gamepad:'<path d="M7 7.5h10a4.5 4.5 0 0 1 4.4 5.5l-.8 3.5a2.2 2.2 0 0 1-3.7 1.1l-2.4-2.1h-5l-2.4 2.1a2.2 2.2 0 0 1-3.7-1.1L2.6 13A4.5 4.5 0 0 1 7 7.5z"/><path d="M8 10.5v3M6.5 12h3M15.5 11h.01M17.5 13h.01"/>',
+  apps:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
   home:'<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/>',
   browse:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 9.5v10"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.5-4.5"/>',
@@ -47,3 +59,13 @@ export const ICONS: Record<string, string> = {
   moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   box:'<path d="M4 7.5 12 3.5l8 4v9l-8 4-8-4z"/><path d="M4 7.5l8 4 8-4M12 11.5v9"/>',
 };
+
+/** The icon of a category ("0", "2") or type ("0z1" for series). */
+export function catIcon(key: string): string {
+  const k: Record<string, string> = {
+    '0': 'film', '0z0': 'film', '0z1': 'tv', '0z2': 'book', '0z3': 'heart', '0z4': 'image',
+    '1': 'music', '1z0': 'disc', '1z1': 'headphones', '1z2': 'mic', '1z3': 'audiobook',
+    '2': 'gamepad', '3': 'apps',
+  }
+  return k[key] || k[key[0]] || 'box'
+}

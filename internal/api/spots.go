@@ -429,6 +429,11 @@ func (a *API) download(w http.ResponseWriter, r *http.Request) error {
 		// Arr adds a film to Radarr or a series to Sonarr first; nil = the
 		// default (on, except in incognito).
 		Arr *bool `json:"arr"`
+		// ArrPick is the film (TMDB ID) or series (TVDB ID) the user chose.
+		ArrPick int `json:"arr_pick"`
+		// ArrChoose: when the name gives no single match, send nothing yet
+		// and return the suggestions to choose from.
+		ArrChoose bool `json:"arr_choose"`
 	}
 	if err := decode(r, &req); err != nil {
 		return err
@@ -455,7 +460,13 @@ func (a *API) download(w http.ResponseWriter, r *http.Request) error {
 			want = *req.Arr
 		}
 		if want {
-			res := a.ensureArr(ctx, app, cfg, d)
+			res := a.ensureArr(ctx, app, cfg, d, req.ArrPick)
+			if res.State == arr.StateNoMatch && req.ArrChoose && req.ArrPick == 0 {
+				names, _ := mediaNames(d)
+				writeJSON(w, http.StatusOK, map[string]any{"download": nil, "choose": true, "arr": res, "names": names})
+				return nil
+			}
+			res.Candidates = nil
 			arrRes = &res
 			// The app imports what it finds in its own category, once the
 			// film or series is in its library.
@@ -505,7 +516,7 @@ func (a *API) arrFor(d *store.Detail) (string, settings.ArrApp) {
 
 // ensureArr adds the film or series to Radarr or Sonarr. Monitoring the
 // downloaded episode in Sonarr finishes in the background.
-func (a *API) ensureArr(ctx context.Context, app string, cfg settings.ArrApp, d *store.Detail) arr.Result {
+func (a *API) ensureArr(ctx context.Context, app string, cfg settings.ArrApp, d *store.Detail, pick int) arr.Result {
 	name := settings.SecretRadarrKey
 	if app == arr.Sonarr {
 		name = settings.SecretSonarrKey
@@ -518,7 +529,7 @@ func (a *API) ensureArr(ctx context.Context, app string, cfg settings.ArrApp, d 
 	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	names, year := mediaNames(d)
-	res := c.Ensure(actx, arr.Spot{Title: d.Title, IMDb: d.IMDb, TVDB: d.TVDB, Season: d.Season, Episode: d.Episode, Names: names, Year: year}, func(fn func(context.Context)) {
+	res := c.Ensure(actx, arr.Spot{Title: d.Title, IMDb: d.IMDb, TVDB: d.TVDB, Season: d.Season, Episode: d.Episode, Names: names, Year: year, Pick: pick}, func(fn func(context.Context)) {
 		go func() {
 			bctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
@@ -545,6 +556,47 @@ func (a *API) PublishDownload(userID int64, d *store.Download) {
 
 var _ = sql.ErrNoRows
 var _ = strconv.Itoa
+
+// arrClient returns the client for a linked Radarr or Sonarr.
+func (a *API) arrClient(ctx context.Context, app string) (*arr.Client, bool) {
+	s := a.Settings.Get()
+	cfg, name := s.Radarr, settings.SecretRadarrKey
+	if app == arr.Sonarr {
+		cfg, name = s.Sonarr, settings.SecretSonarrKey
+	} else if app != arr.Radarr {
+		return nil, false
+	}
+	key, err := a.Settings.Secret(ctx, name)
+	if !cfg.Enabled || cfg.URL == "" || err != nil || key == "" {
+		return nil, false
+	}
+	return arr.New(app, arr.Config{URL: cfg.URL, APIKey: key, QualityProfile: cfg.QualityProfile, RootFolder: cfg.RootFolder, Monitor: cfg.Monitor}), true
+}
+
+// arrSearch looks up films or series by a name the user typed, to choose
+// the right one for a download.
+func (a *API) arrSearch(w http.ResponseWriter, r *http.Request) error {
+	term := strings.TrimSpace(r.URL.Query().Get("term"))
+	if term == "" || len(term) > 200 {
+		return errBadRequest
+	}
+	c, ok := a.arrClient(r.Context(), r.URL.Query().Get("app"))
+	if !ok {
+		return errBadRequest
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	cands, err := c.Search(ctx, term)
+	if err != nil {
+		code := "arr_down"
+		if errorsIs(err, arr.ErrAuth) {
+			code = "arr_auth"
+		}
+		return &Error{Status: http.StatusBadGateway, Code: code, Params: map[string]any{"app": map[string]string{arr.Radarr: "Radarr", arr.Sonarr: "Sonarr"}[c.App]}}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"candidates": cands})
+	return nil
+}
 
 // mediaNames returns the names a film or series can be looked up by when
 // the spot has no IMDb or TVDB link: from the spot title and from the

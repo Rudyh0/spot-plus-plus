@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import Icon from './Icon.svelte'
+  import { catIcon } from '../lib/icons'
   import Logo from './Logo.svelte'
   import RetCard from './RetCard.svelte'
   import { t, num } from '../lib/i18n.svelte'
@@ -91,12 +92,12 @@
 {#snippet treeLinks(cat: number)}
   {#if cat >= 2}
     {@const key = String(cat)}
-    <a href="/browse" class={route.name === 'browse' && browse.f.types.length === 1 && browse.f.types[0] === key ? 'on' : ''} onclick={(e) => { e.preventDefault(); openCat(key) }}>{t('tree.all_platforms')}<span class="cnt tab">{num(app.badges.types[key] || 0)}</span></a>
+    <a href="/browse" class={route.name === 'browse' && browse.f.types.length === 1 && browse.f.types[0] === key ? 'on' : ''} onclick={(e) => { e.preventDefault(); openCat(key) }}><Icon name="list" size={15} class="cic" />{t('tree.all_platforms')}<span class="cnt tab">{num(app.badges.types[key] || 0)}</span></a>
   {:else}
     {#each cats[cat].types as ty (ty.code)}
       {@const key = cat + ty.code}
       {#if key !== '0z3' || can('adult')}
-        <a href="/browse" class={route.name === 'browse' && browse.f.types.length === 1 && browse.f.types[0] === key ? 'on' : ''} onclick={(e) => { e.preventDefault(); openCat(key) }}>{t('typekeys.' + key)}<span class="cnt tab">{num(app.badges.types[key] || 0)}</span></a>
+        <a href="/browse" class={route.name === 'browse' && browse.f.types.length === 1 && browse.f.types[0] === key ? 'on' : ''} onclick={(e) => { e.preventDefault(); openCat(key) }}><Icon name={catIcon(key)} size={15} class="cic" />{t('typekeys.' + key)}<span class="cnt tab">{num(app.badges.types[key] || 0)}</span></a>
       {/if}
     {/each}
   {/if}
@@ -120,7 +121,7 @@
         <p class="slabel">{t('nav.categories')}</p>
         {#each cats as c (c.id)}
           <details open={c.id === 0 || browse.f.cat === c.id}>
-            <summary><Icon name="chevR" size={14} sw={2} class="chev" />{lang(c)}</summary>
+            <summary><Icon name="chevR" size={14} sw={2} class="chev" /><Icon name={catIcon(String(c.id))} size={16} class="cic" />{lang(c)}</summary>
             {@render treeLinks(c.id)}
           </details>
         {/each}

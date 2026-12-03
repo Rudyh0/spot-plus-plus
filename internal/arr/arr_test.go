@@ -54,6 +54,13 @@ func (f *fake) server(t *testing.T) *httptest.Server {
 		}
 		js(w, map[string]any{"title": "The Matrix", "tmdbId": 603, "year": 1999})
 	}))
+	mux.HandleFunc("GET /api/v3/movie/lookup/tmdb", auth(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("tmdbId") != "2002" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		js(w, map[string]any{"title": "Steps", "tmdbId": 2002, "year": 2026})
+	}))
 	// Search by name: Radarr answers with everything TMDB finds.
 	mux.HandleFunc("GET /api/v3/movie/lookup", auth(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("term") {
@@ -226,6 +233,27 @@ func TestRadarrByName(t *testing.T) {
 			t.Errorf("%v: added something", tc.names)
 		}
 	}
+
+	// No single match: the suggestions come back, exact names first.
+	r := c.Ensure(ctx, Spot{Names: []string{"A Quiet Place"}, Year: 2024}, nil)
+	if len(r.Candidates) != 2 || r.Candidates[0].ID != 447332 || !r.Candidates[0].Exact || r.Candidates[1].Exact || r.Candidates[0].Link != "https://www.themoviedb.org/movie/447332" {
+		t.Fatalf("candidates: %+v", r.Candidates)
+	}
+	if r := c.Ensure(ctx, Spot{Names: []string{"Steps"}, Year: 2026}, nil); len(r.Candidates) != 2 {
+		t.Fatalf("two films called Steps: %+v", r)
+	}
+	// The user picks one.
+	n := len(f.posted)
+	if r := c.Ensure(ctx, Spot{Names: []string{"Steps"}, Year: 2026, Pick: 2002}, nil); r.State != StateAdded || r.Title != "Steps (2026)" || len(f.posted) != n+1 || f.posted[n]["tmdbId"].(float64) != 2002 {
+		t.Fatalf("pick: %+v", r)
+	}
+	if r := c.Ensure(ctx, Spot{Pick: 9}, nil); r.State != StateFailed {
+		t.Fatalf("unknown pick: %+v", r)
+	}
+	// Searching by hand.
+	if cs, err := c.Search(ctx, "Knowing"); err != nil || len(cs) != 1 || cs[0].ID != 13811 || cs[0].Year != 2009 {
+		t.Fatalf("search: %+v %v", cs, err)
+	}
 }
 
 func TestSonarr(t *testing.T) {
@@ -266,7 +294,7 @@ func TestSonarr(t *testing.T) {
 	if r := c.Ensure(ctx, Spot{Names: []string{"East of Eden"}, Year: 2026, Season: 1, Episode: -1}, nil); r.State != StateAdded || r.Title != "East of Eden (2026)" || !r.ByTitle || num(f.posted[len(f.posted)-1]["tvdbId"]) != 9001 {
 		t.Fatalf("by name with year: %+v", r)
 	}
-	if r := c.Ensure(ctx, Spot{Names: []string{"East of Eden"}, Season: 1, Episode: -1}, nil); r.State != StateNoMatch {
+	if r := c.Ensure(ctx, Spot{Names: []string{"East of Eden"}, Season: 1, Episode: -1}, nil); r.State != StateNoMatch || len(r.Candidates) != 2 || r.Candidates[0].Link != "https://thetvdb.com/dereferrer/series/9001" {
 		t.Fatalf("two series without a year: %+v", r)
 	}
 	if r := c.Ensure(ctx, Spot{Names: []string{"Spangas"}, Season: 5, Episode: 3}, nil); r.State != StateAdded || r.Title != "SpangaS (2007)" {

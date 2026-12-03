@@ -1,12 +1,13 @@
 // Dialogs, drawers and shared actions.
 import { del, post, put } from './api'
 import { errText, t } from './i18n.svelte'
-import { app, can, pref, refreshBadges, toast } from './state.svelte'
+import { app, can, dismissToast, pref, refreshBadges, toast } from './state.svelte'
 import { navigate } from './router.svelte'
 import type { Spot } from './types'
 
 export type Dialog =
   | { kind: 'download'; spot: Spot }
+  | { kind: 'arrpick'; spot: Spot; name: string; category: string; app: string; term: string; candidates: ArrCandidate[] }
   | { kind: 'password' }
   | { kind: 'shortcuts' }
   | { kind: 'incognito' }
@@ -35,7 +36,10 @@ export function arrTarget(spot: Spot): string {
   return a
 }
 
-type ArrResult = { app: string; state: 'added' | 'exists' | 'no_id' | 'no_match' | 'failed'; title?: string; error?: string; by_title?: boolean }
+/** A film or series Radarr or Sonarr suggests when the name gave no single match. */
+export type ArrCandidate = { id: number; title: string; year?: number; overview?: string; link?: string; in_library?: boolean; exact?: boolean }
+
+type ArrResult = { app: string; state: 'added' | 'exists' | 'no_id' | 'no_match' | 'failed'; title?: string; error?: string; by_title?: boolean; candidates?: ArrCandidate[] }
 
 export function closeDialog() {
   ui.dialog = null
@@ -66,17 +70,28 @@ export function saveNZB(spot: Spot) {
   if (!app.incognito) setTimeout(() => void refreshBadges(), 1500)
 }
 
-export async function sendDownload(spot: Spot, name: string, category: string) {
+/** Send a download. With Radarr or Sonarr linked, a film or series whose
+ * name gives no single match is not sent yet: the user first chooses. */
+export async function sendDownload(spot: Spot, name: string, category: string, opts: { pick?: number; noArr?: boolean } = {}) {
   if (!app.boot?.client || app.boot.client === 'none') {
     saveNZB(spot)
     return
   }
-  const pending = t('download.sending', { client: clientName() })
-  toast(pending)
+  const pending = toast(t('download.sending', { client: clientName() }))
   try {
-    const body: Record<string, unknown> = { name, category, incognito: app.incognito }
+    const body: Record<string, unknown> = { name, category, incognito: app.incognito, arr_choose: true }
     if (spot.id in ui.arrOn) body.arr = ui.arrOn[spot.id] && !app.incognito
-    const r = await post<{ incognito: boolean; arr: ArrResult | null }>(`/spots/${spot.id}/download`, body)
+    if (opts.noArr) body.arr = false
+    if (opts.pick) {
+      body.arr = true
+      body.arr_pick = opts.pick
+    }
+    const r = await post<{ incognito: boolean; arr: ArrResult | null; choose?: boolean; names?: string[] }>(`/spots/${spot.id}/download`, body)
+    dismissToast(pending)
+    if (r.choose && r.arr) {
+      ui.dialog = { kind: 'arrpick', spot, name, category, app: r.arr.app, term: r.names?.[0] || spot.title, candidates: r.arr.candidates || [] }
+      return
+    }
     spot.seen = !r.incognito || spot.seen
     toast(name ? t('download.sent_as', { client: clientName(), name }) : t(r.incognito ? 'download.sent_incognito' : 'download.sent', { client: clientName() }), r.incognito ? {} : { action: { label: t('common.view'), run: () => navigate('/downloads') } })
     if (r.arr) {
@@ -86,6 +101,7 @@ export async function sendDownload(spot: Spot, name: string, category: string) {
     }
     void refreshBadges()
   } catch (e) {
+    dismissToast(pending)
     toast(errText(e), { kind: 'bad' })
   }
 }

@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -232,6 +233,23 @@ type Spot struct {
 	// them (0 = unknown).
 	Names []string
 	Year  int
+	// Pick is the film (TMDB ID) or series (TVDB ID) the user chose when
+	// the name gave no single match.
+	Pick int
+}
+
+// Candidate is a film or series Radarr or Sonarr suggests for a name, for
+// the user to choose from.
+type Candidate struct {
+	ID        int    `json:"id"` // TMDB ID (Radarr) or TVDB ID (Sonarr)
+	Title     string `json:"title"`
+	Year      int    `json:"year,omitempty"`
+	Overview  string `json:"overview,omitempty"`
+	Link      string `json:"link,omitempty"`
+	InLibrary bool   `json:"in_library,omitempty"`
+	// Exact: the name matches exactly (but the year does not, or more than
+	// one film or series has it).
+	Exact bool `json:"exact,omitempty"`
 }
 
 // Result tells what Ensure did.
@@ -242,6 +260,8 @@ type Result struct {
 	Error string `json:"error,omitempty"`
 	// ByTitle: found by name and year, not by an IMDb or TVDB link.
 	ByTitle bool `json:"by_title,omitempty"`
+	// Candidates: with StateNoMatch, what Radarr or Sonarr suggests.
+	Candidates []Candidate `json:"candidates,omitempty"`
 }
 
 // Ensure makes sure the film or series is in the library. For a series it
@@ -266,7 +286,14 @@ func (c *Client) Ensure(ctx context.Context, s Spot, background func(func(contex
 func (c *Client) ensureMovie(ctx context.Context, s Spot) (Result, error) {
 	var movie map[string]any
 	byTitle := false
-	if s.IMDb != "" {
+	if s.Pick > 0 {
+		if err := c.do(ctx, http.MethodGet, "/movie/lookup/tmdb", url.Values{"tmdbId": {strconv.Itoa(s.Pick)}}, nil, &movie); err != nil {
+			return Result{}, err
+		}
+		if num(movie["tmdbId"]) != s.Pick {
+			return Result{}, errors.New("film not found in Radarr")
+		}
+	} else if s.IMDb != "" {
 		if err := c.do(ctx, http.MethodGet, "/movie/lookup/imdb", url.Values{"imdbId": {"tt" + s.IMDb}}, nil, &movie); err != nil {
 			var ae *APIError
 			if !errors.As(err, &ae) || ae.Status != http.StatusNotFound {
@@ -281,12 +308,12 @@ func (c *Client) ensureMovie(ctx context.Context, s Spot) (Result, error) {
 		if len(s.Names) == 0 {
 			return Result{State: StateNoID}, nil
 		}
-		if s.Year == 0 {
-			return Result{State: StateNoMatch, Title: s.Names[0]}, nil
+		m, cands, err := c.lookupByName(ctx, "/movie/lookup", s.Names, s.Year, true)
+		if err != nil {
+			return Result{}, err
 		}
-		m, err := c.lookupByName(ctx, "/movie/lookup", s.Names, s.Year, true)
-		if err != nil || m == nil {
-			return Result{State: StateNoMatch, Title: fmt.Sprintf("%s (%d)", s.Names[0], s.Year)}, err
+		if m == nil {
+			return Result{State: StateNoMatch, Title: withYear(s.Names[0], s.Year), Candidates: cands}, nil
 		}
 		movie, byTitle = m, true
 	}
@@ -325,6 +352,10 @@ func (c *Client) ensureSeries(ctx context.Context, s Spot, background func(func(
 		term = "imdb:tt" + s.IMDb
 	}
 	var series map[string]any
+	if s.Pick > 0 {
+		term = "tvdb:" + strconv.Itoa(s.Pick)
+		s.TVDB = s.Pick
+	}
 	if term != "" {
 		var found []map[string]any
 		if err := c.do(ctx, http.MethodGet, "/series/lookup", url.Values{"term": {term}}, nil, &found); err != nil {
@@ -339,15 +370,21 @@ func (c *Client) ensureSeries(ctx context.Context, s Spot, background func(func(
 		}
 	}
 	byTitle := false
+	if series == nil && s.Pick > 0 {
+		return Result{}, errors.New("series not found in Sonarr")
+	}
 	if series == nil {
 		// No (usable) link: look the series up by name, and by year when
 		// the spot has one.
 		if len(s.Names) == 0 {
 			return Result{State: StateNoID}, nil
 		}
-		m, err := c.lookupByName(ctx, "/series/lookup", s.Names, s.Year, false)
-		if err != nil || m == nil {
-			return Result{State: StateNoMatch, Title: withYear(s.Names[0], s.Year)}, err
+		m, cands, err := c.lookupByName(ctx, "/series/lookup", s.Names, s.Year, false)
+		if err != nil {
+			return Result{}, err
+		}
+		if m == nil {
+			return Result{State: StateNoMatch, Title: withYear(s.Names[0], s.Year), Candidates: cands}, nil
 		}
 		series, byTitle = m, true
 	}
@@ -462,10 +499,11 @@ func str(v any) string {
 // (its title, original title or one of its alternative titles, ignoring
 // case, accents and punctuation) and the same year. A film or series one
 // year off still counts when no other result does: release years and
-// first-aired years often differ by a year. Without a year (series only)
-// the name must match exactly one result. Anything else returns nil:
-// adding the wrong film is worse than adding none.
-func (c *Client) lookupByName(ctx context.Context, path string, names []string, year int, movie bool) (map[string]any, error) {
+// first-aired years often differ by a year. A film always needs a year,
+// as many films share a name; a series without a year must be the only
+// one with that name. Otherwise it returns what was found, for the user
+// to choose from: adding the wrong film is worse than asking.
+func (c *Client) lookupByName(ctx context.Context, path string, names []string, year int, movie bool) (map[string]any, []Candidate, error) {
 	want := map[string]bool{}
 	for _, n := range names {
 		if k := normName(n); k != "" {
@@ -473,21 +511,22 @@ func (c *Client) lookupByName(ctx context.Context, path string, names []string, 
 		}
 	}
 	seen := map[int]bool{}
-	var exact, near, noYear []map[string]any
+	var all, exact, near, noYear []map[string]any
 	for _, n := range names {
 		var found []map[string]any
 		if err := c.do(ctx, http.MethodGet, path, url.Values{"term": {n}}, nil, &found); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, f := range found {
-			id := num(f["tmdbId"])
-			if !movie {
-				id = num(f["tvdbId"])
-			}
-			if id == 0 || seen[id] || !nameMatches(f, want) {
+			id := c.itemID(f)
+			if id == 0 || seen[id] {
 				continue
 			}
 			seen[id] = true
+			all = append(all, f)
+			if !nameMatches(f, want) {
+				continue
+			}
 			y := num(f["year"])
 			switch {
 			case year == 0:
@@ -499,15 +538,83 @@ func (c *Client) lookupByName(ctx context.Context, path string, names []string, 
 			}
 		}
 	}
-	for _, set := range [][]map[string]any{exact, near, noYear} {
+	sets := [][]map[string]any{exact, near}
+	if !movie {
+		sets = append(sets, noYear)
+	}
+	for _, set := range sets {
 		if len(set) == 1 {
-			return set[0], nil
+			return set[0], nil, nil
 		}
 		if len(set) > 1 {
-			return nil, nil // more than one film or series fits: do not guess
+			break // more than one fits: ask
 		}
 	}
-	return nil, nil
+	return nil, c.candidates(all, want, year), nil
+}
+
+// Search looks up films (Radarr) or series (Sonarr) by a name the user
+// typed.
+func (c *Client) Search(ctx context.Context, term string) ([]Candidate, error) {
+	path := "/movie/lookup"
+	if c.App == Sonarr {
+		path = "/series/lookup"
+	}
+	var found []map[string]any
+	if err := c.do(ctx, http.MethodGet, path, url.Values{"term": {term}}, nil, &found); err != nil {
+		return nil, err
+	}
+	return c.candidates(found, map[string]bool{normName(term): true}, 0), nil
+}
+
+func (c *Client) itemID(f map[string]any) int {
+	if c.App == Radarr {
+		return num(f["tmdbId"])
+	}
+	return num(f["tvdbId"])
+}
+
+// candidates turns lookup results into choices: exact names first, then by
+// how close the year is, at most ten.
+func (c *Client) candidates(found []map[string]any, want map[string]bool, year int) []Candidate {
+	out := []Candidate{}
+	for _, f := range found {
+		id := c.itemID(f)
+		if id == 0 {
+			continue
+		}
+		ov := []rune(strings.TrimSpace(str(f["overview"])))
+		if len(ov) > 280 {
+			ov = append(ov[:277], '…')
+		}
+		cand := Candidate{ID: id, Title: str(f["title"]), Year: num(f["year"]), Overview: string(ov), InLibrary: num(f["id"]) > 0, Exact: nameMatches(f, want)}
+		if c.App == Radarr {
+			cand.Link = "https://www.themoviedb.org/movie/" + strconv.Itoa(id)
+		} else {
+			cand.Link = "https://thetvdb.com/dereferrer/series/" + strconv.Itoa(id)
+		}
+		out = append(out, cand)
+	}
+	dist := func(c Candidate) int {
+		if year == 0 || c.Year == 0 {
+			return 0
+		}
+		d := c.Year - year
+		if d < 0 {
+			d = -d
+		}
+		return d
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Exact != out[j].Exact {
+			return out[i].Exact
+		}
+		return dist(out[i]) < dist(out[j])
+	})
+	if len(out) > 10 {
+		out = out[:10]
+	}
+	return out
 }
 
 func nameMatches(f map[string]any, want map[string]bool) bool {

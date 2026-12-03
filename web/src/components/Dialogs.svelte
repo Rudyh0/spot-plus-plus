@@ -1,10 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import Modal from './Modal.svelte'
-  import { post, put } from '../lib/api'
+  import { get, post, put } from '../lib/api'
   import { errText, t } from '../lib/i18n.svelte'
   import { app, toast } from '../lib/state.svelte'
-  import { ui, closeDialog, sendDownload, clientName, arrTarget } from '../lib/ui.svelte'
+  import { ui, closeDialog, sendDownload, clientName, arrTarget, type ArrCandidate } from '../lib/ui.svelte'
 
   const d = $derived(ui.dialog)
 
@@ -19,6 +19,44 @@
       dlCat = ''
     }
   })
+
+  // Choosing the film or series for Radarr or Sonarr.
+  let pickTerm = $state('')
+  let pickList = $state<ArrCandidate[]>([])
+  let picked = $state(0)
+  let pickBusy = $state(false)
+  let pickErr = $state('')
+  $effect(() => {
+    if (d?.kind === 'arrpick') {
+      pickTerm = d.term
+      pickList = d.candidates
+      picked = 0
+      pickErr = ''
+    }
+  })
+  const arrApp = $derived(d?.kind === 'arrpick' && d.app === 'sonarr' ? 'Sonarr' : 'Radarr')
+  async function pickSearch(e?: Event) {
+    e?.preventDefault()
+    if (d?.kind !== 'arrpick' || !pickTerm.trim()) return
+    pickBusy = true
+    pickErr = ''
+    try {
+      const r = await get<{ candidates: ArrCandidate[] }>(`/arr/search?app=${d.app}&term=${encodeURIComponent(pickTerm.trim())}`)
+      pickList = r.candidates
+      picked = 0
+    } catch (err) {
+      pickErr = errText(err)
+    } finally {
+      pickBusy = false
+    }
+  }
+  function pickSend(noArr: boolean) {
+    if (d?.kind !== 'arrpick') return
+    const { spot, name, category } = d
+    const pick = picked
+    closeDialog()
+    void sendDownload(spot, name, category, noArr ? { noArr: true } : { pick })
+  }
 
   // Password.
   let p1 = $state(''), p2 = $state(''), p3 = $state(''), pwErr = $state(''), pwBusy = $state(false)
@@ -99,6 +137,37 @@
         {#if app.incognito}<div class="callout"><Icon name="info" size={18} /><span style="font-size:13px">{t('download.incognito_note', { client: clientName() })}</span></div>{/if}
         <div class="dfoot"><button class="btn" onclick={closeDialog}>{t('common.cancel')}</button>
           <button class="btn btn-primary" onclick={() => { const s = d.spot; closeDialog(); void sendDownload(s, rename ? dlName.trim() : '', dlCat) }}><Icon name="download" size={16} />{t('download.send')}</button></div>
+      </div>
+    {:else if d.kind === 'arrpick'}
+      <div class="stack g16">
+        <div class="stack g4"><h2 class="h2">{t(d.app === 'sonarr' ? 'arrpick.title_series' : 'arrpick.title_movie')}</h2>
+          <p class="sub">{t('arrpick.text', { app: arrApp, name: d.term })}</p>
+          <p class="hint mono" style="word-break:break-all">{d.spot.title}</p></div>
+        <form class="row-flex" style="flex-wrap:nowrap" onsubmit={pickSearch}>
+          <input class="input" bind:value={pickTerm} aria-label={t('arrpick.search', { app: arrApp })} placeholder={t('arrpick.search', { app: arrApp })} style="flex:1;min-width:0" />
+          <button class="btn" type="submit" disabled={pickBusy || !pickTerm.trim()}><Icon name="search" size={16} />{t('arrpick.search_btn')}</button>
+        </form>
+        {#if pickErr}<div class="callout bad" role="alert"><Icon name="alert" size={18} /><span>{pickErr}</span></div>{/if}
+        <div class="picklist" role="radiogroup" aria-label={t(d.app === 'sonarr' ? 'arrpick.title_series' : 'arrpick.title_movie')}>
+          {#each pickList as c (c.id)}
+            <div class="pickitem" class:on={picked === c.id}>
+              <label class="check" style="align-items:flex-start;gap:10px;flex:1;min-width:0;cursor:pointer">
+                <input type="radio" name="arrpick" checked={picked === c.id} onchange={() => (picked = c.id)} style="margin-top:3px" />
+                <span class="stack g4" style="min-width:0">
+                  <span class="t">{c.title}{c.year ? ` (${c.year})` : ''}{#if c.in_library} <span class="pill pill-ok">{t('arrpick.in_library', { app: arrApp })}</span>{/if}</span>
+                  {#if c.overview}<span class="d">{c.overview}</span>{/if}
+                </span>
+              </label>
+              {#if c.link}<a class="link" href={c.link} target="_blank" rel="noopener noreferrer nofollow" style="font-size:12.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px">{d.app === 'sonarr' ? 'TVDB' : 'TMDB'} <Icon name="ext" size={12} /></a>{/if}
+            </div>
+          {:else}
+            <p class="hint" style="padding:8px 2px">{pickBusy ? t('arrpick.searching') : t('arrpick.none', { app: arrApp })}</p>
+          {/each}
+        </div>
+        <div class="dfoot" style="flex-wrap:wrap;gap:8px">
+          <button class="btn btn-ghost" onclick={() => pickSend(true)}>{t('arrpick.without', { app: arrApp })}</button>
+          <button class="btn btn-primary" disabled={!picked} onclick={() => pickSend(false)}><Icon name="download" size={16} />{t('arrpick.add', { app: arrApp })}</button>
+        </div>
       </div>
     {:else if d.kind === 'password'}
       <form class="stack g16" onsubmit={(e) => { e.preventDefault(); void savePassword() }}>

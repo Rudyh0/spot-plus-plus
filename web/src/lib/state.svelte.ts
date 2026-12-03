@@ -30,14 +30,17 @@ export const app = $state({
 })
 
 let toastID = 0
-export function toast(text: string, opts: { action?: Toast['action']; kind?: Toast['kind']; sticky?: boolean } = {}) {
+export function toast(text: string, opts: { action?: Toast['action']; kind?: Toast['kind']; sticky?: boolean } = {}): number {
   const t: Toast = { id: ++toastID, text, ...opts }
   app.toasts.push(t)
-  if (t.sticky) return
-  setTimeout(() => {
-    const i = app.toasts.findIndex((x) => x.id === t.id)
-    if (i >= 0) app.toasts.splice(i, 1)
-  }, 4200)
+  if (!t.sticky) setTimeout(() => dismissToast(t.id), 4200)
+  return t.id
+}
+
+/** Remove a message before its time, e.g. a progress note that no longer applies. */
+export function dismissToast(id: number) {
+  const i = app.toasts.findIndex((x) => x.id === id)
+  if (i >= 0) app.toasts.splice(i, 1)
 }
 
 export function can(perm: string): boolean {

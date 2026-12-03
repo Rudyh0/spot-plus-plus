@@ -332,6 +332,10 @@ func TestEndToEndAPI(t *testing.T) {
 		switch {
 		case r.Method == "GET" && r.URL.Path == "/api/v3/movie/lookup/imdb" && r.URL.Query().Get("imdbId") == "tt0133093":
 			_, _ = w.Write([]byte(`{"title":"The Matrix","tmdbId":603,"year":1999}`))
+		case r.Method == "GET" && r.URL.Path == "/api/v3/movie/lookup" && r.URL.Query().Get("term") == "Blender":
+			_, _ = w.Write([]byte(`[{"title":"Blender","tmdbId":55,"year":2020,"overview":"Een film."},{"title":"Blender Open Movie","tmdbId":56,"year":2008}]`))
+		case r.Method == "GET" && r.URL.Path == "/api/v3/movie/lookup/tmdb" && r.URL.Query().Get("tmdbId") == "55":
+			_, _ = w.Write([]byte(`{"title":"Blender","tmdbId":55,"year":2020}`))
 		case r.Method == "GET" && r.URL.Path == "/api/v3/movie":
 			_, _ = w.Write([]byte(`[]`))
 		case r.Method == "POST" && r.URL.Path == "/api/v3/movie":
@@ -369,8 +373,38 @@ func TestEndToEndAPI(t *testing.T) {
 	if radarrAdds[0]["addOptions"].(map[string]any)["searchForMovie"] != false {
 		t.Fatal("Radarr was asked to search")
 	}
+	// A film without IMDb link and without year: nothing is sent yet, the
+	// user gets Radarr's suggestions and picks one.
+	var blender struct {
+		Spots []map[string]any `json:"spots"`
+	}
+	c.do("GET", "/api/v1/spots?q=blender", nil, &blender)
+	bid := strconv.FormatFloat(blender.Spots[0]["id"].(float64), 'f', 0, 64)
+	adds := sabAdds
+	var choose struct {
+		Choose bool           `json:"choose"`
+		Names  []string       `json:"names"`
+		Arr    map[string]any `json:"arr"`
+	}
+	if st := c.do("POST", "/api/v1/spots/"+bid+"/download", map[string]any{"arr_choose": true}, &choose); st != 200 || !choose.Choose || sabAdds != adds || len(choose.Arr["candidates"].([]any)) != 2 || choose.Names[0] != "Blender" {
+		t.Fatalf("choose: %d %+v (sent %d)", st, choose, sabAdds-adds)
+	}
+	if st := c.do("POST", "/api/v1/spots/"+bid+"/download", map[string]any{"arr_pick": 55}, &mdl); st != 200 || mdl.Arr["state"] != "added" || sabAdds != adds+1 || sabCats[len(sabCats)-1] != "radarr-films" {
+		t.Fatalf("pick: %v, category %q", mdl.Arr, sabCats[len(sabCats)-1])
+	}
+	var found struct {
+		Candidates []map[string]any `json:"candidates"`
+	}
+	if st := c.do("GET", "/api/v1/arr/search?app=radarr&term=Blender", nil, &found); st != 200 || len(found.Candidates) != 2 || found.Candidates[0]["title"] != "Blender" {
+		t.Fatalf("search: %d %v", st, found)
+	}
+	// Without arr_choose (older callers) the download goes out as before.
+	if st := c.do("POST", "/api/v1/spots/"+bid+"/download", map[string]any{}, &mdl); st != 200 || mdl.Arr["state"] != "no_match" || sabAdds != adds+2 {
+		t.Fatalf("no choose: %v", mdl.Arr)
+	}
+
 	// Switched off for one download: no Radarr, the normal category.
-	if st := c.do("POST", "/api/v1/spots/"+mid+"/download", map[string]any{"arr": false}, &mdl); st != 200 || mdl.Arr != nil || len(radarrAdds) != 1 || sabCats[len(sabCats)-1] == "radarr-films" {
+	if st := c.do("POST", "/api/v1/spots/"+mid+"/download", map[string]any{"arr": false}, &mdl); st != 200 || mdl.Arr != nil || len(radarrAdds) != 2 || sabCats[len(sabCats)-1] == "radarr-films" {
 		t.Fatalf("arr off: %v, category %q", mdl.Arr, sabCats[len(sabCats)-1])
 	}
 
