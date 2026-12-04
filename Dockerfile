@@ -30,7 +30,7 @@ RUN CGO_ENABLED=1 go build -tags sqlite_fts5 -trimpath \
       -o /out/spotpp ./cmd/spotpp
 
 # --- Runtime -----------------------------------------------------------------
-FROM alpine:3.22
+FROM alpine:3.24
 RUN apk add --no-cache ca-certificates tzdata su-exec
 COPY --from=server /out/spotpp /usr/local/bin/spotpp
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
