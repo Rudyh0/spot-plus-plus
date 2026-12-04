@@ -11,7 +11,7 @@ RUN mkdir -p /src/internal/web/dist && npm run build
 
 # --- Server ------------------------------------------------------------------
 # Built for each target architecture, with cgo for the SQLite driver (FTS5).
-FROM golang:1.24-alpine AS server
+FROM golang:1.27-alpine AS server
 RUN apk add --no-cache build-base
 WORKDIR /src
 COPY go.mod go.sum ./
