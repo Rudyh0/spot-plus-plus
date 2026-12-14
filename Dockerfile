@@ -32,7 +32,7 @@ RUN CGO_ENABLED=1 go build -tags sqlite_fts5 -trimpath \
 
 # --- Runtime -----------------------------------------------------------------
 # Same Alpine release as the build image, so the binary links against the same musl.
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates tzdata su-exec
 COPY --from=server /out/spotpp /usr/local/bin/spotpp
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
