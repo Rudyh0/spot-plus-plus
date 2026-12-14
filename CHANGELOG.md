@@ -6,6 +6,10 @@ All notable changes to Spot++ are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+The first release: a Spotnet web client and Newznab indexer in one container, with SABnzbd, NZBGet, Radarr and Sonarr support.
+
 ### Security
 
 - Built with Go 1.27; Go 1.24 no longer gets security fixes. Every build now runs `govulncheck`, and a start-up test of the image with the hardened container settings.
@@ -72,3 +76,6 @@ All notable changes to Spot++ are documented here. The format follows
 - Posting comments and spam reports, signed with a per-user key and hashcash.
 - Web app (Svelte 5) following the approved prototype: setup wizard with setup code, first-retrieve progress, overview, spot browser with strict search and selectable search fields, filters, preview, spot pages, downloads, history, favorites, saved searches, settings, users, Arr & API page and help. Dutch and English, desktop, tablet and phone, keyboard shortcuts.
 - `spotpp devnntp`: a local test news server with generated test spots.
+
+[Unreleased]: https://github.com/Rudyh0/spot-plus-plus/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Rudyh0/spot-plus-plus/releases/tag/v1.0.0
