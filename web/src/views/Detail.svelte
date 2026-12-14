@@ -1,7 +1,8 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte'
   import Thumb from '../components/Thumb.svelte'
-  import { SMILEYS, withSmileys } from '../lib/smileys'
+  import { SMILEYS } from '../lib/smileys'
+  import { parseUbb, type UbbNode } from '../lib/ubb'
   import { get, post } from '../lib/api'
   import { errText, num, t } from '../lib/i18n.svelte'
   import { app, can, codeName, lang, newznabName, pref, toast } from '../lib/state.svelte'
@@ -19,6 +20,15 @@
   let error = $state<unknown>(null)
   let tab = $state<'desc' | 'cmt' | 'files' | 'tech'>('desc')
   let revealed = $state(false)
+  // A spotnet:// link in a comment: open that spot if it has been retrieved.
+  async function openSpotLink(msgid: string) {
+    try {
+      const r = await get<{ id: number }>('/spot-by-msgid?m=' + encodeURIComponent(msgid))
+      navigate('/spot/' + r.id)
+    } catch {
+      toast(t('comments.spot_unknown'), { kind: 'bad' })
+    }
+  }
   // How Radarr and Sonarr see the spot only matters when one is linked.
   const arrLinked = $derived(!!(app.boot?.arr?.radarr || app.boot?.arr?.sonarr))
 
@@ -133,6 +143,8 @@
 <svelte:window onkeydown={onKey} />
 <svelte:document onclick={(e) => { if (menu && !(e.target as Element).closest('.menuwrap')) menu = false }} />
 
+{#snippet ubb(nodes: UbbNode[])}{#each nodes as n, i (i)}{#if n.t === 'text'}{n.v}{:else if n.t === 'emoji'}<span class="emo" role="img" aria-label={n.code} title="[img={n.code}]">{n.e}</span>{:else if n.t === 'br'}<br />{:else if n.t === 'b'}<strong>{@render ubb(n.c)}</strong>{:else if n.t === 'i'}<em>{@render ubb(n.c)}</em>{:else if n.t === 'u'}<u>{@render ubb(n.c)}</u>{:else if n.t === 's'}<s>{@render ubb(n.c)}</s>{:else if n.t === 'quote'}<blockquote class="cquote">{#if n.who}<span class="cqwho">{t('comments.quote_by', { name: n.who })}</span>{/if}{@render ubb(n.c)}</blockquote>{:else if n.t === 'link'}<a class="link" href={n.href} target="_blank" rel="noopener noreferrer nofollow">{@render ubb(n.c)}</a>{:else if n.t === 'spot'}<a class="link" href="/browse" title={t('comments.open_spot')} onclick={(e) => { e.preventDefault(); void openSpotLink(n.msgid) }}><Icon name="link" size={13} /> {@render ubb(n.c)}</a>{/if}{/each}{/snippet}
+
 {#if error}
   <div class="card empty"><div class="ic"><Icon name="search" size={22} /></div><p class="h2">{(error as { code?: string }).code === 'not_found' ? t('spot.not_found') : errText(error)}</p><a class="btn" href="/browse">{t('spot.back')}</a></div>
 {:else if !spot}
@@ -224,7 +236,7 @@
               {#each comments as c (c.id)}
                 <div class="cmt"><span class="avatar" style="background:var(--tone-{c.poster.length % 4})">{(c.poster || '?')[0]}</span>
                   <div><div class="who">{c.poster || t('comments.unknown')}{#if c.verified}<span style="color:var(--accent)" title={t('spot.verified_short')}><Icon name="shield" size={14} /></span>{/if}{#if c.own}<span class="pill">{t('comments.you')}</span>{/if}<span class="muted">{when(c.stamp).join(' ')}</span>{#if c.rating > 0}<span class="pill" style="margin-left:auto">★ {c.rating}</span>{/if}</div>
-                    <p style="white-space:pre-wrap">{#if c.pending}{t('comments.pending')}{:else}{#each withSmileys(c.body) as part, i (i)}{#if 'emoji' in part}<span class="emo" role="img" aria-label={part.code} title="[img={part.code}]">{part.emoji}</span>{:else}{part.text}{/if}{/each}{/if}</p></div></div>
+                    <div class="cbody">{#if c.pending}{t('comments.pending')}{:else}{@render ubb(parseUbb(c.body))}{/if}</div></div></div>
               {/each}
             {/if}
           </div>

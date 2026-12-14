@@ -589,6 +589,11 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 @media (prefers-reduced-motion:reduce){.hoverzoom{transition:none}.lightbox{animation:none}}
 
 /* Spotnet smileys in comments */
+.cbody{white-space:pre-wrap;overflow-wrap:anywhere}
+.cbody svg{display:inline-block;vertical-align:-2px}
+.cquote{margin:6px 0;padding:8px 12px;border-left:3px solid var(--border-strong);background:var(--surface-2);border-radius:0 8px 8px 0;color:var(--text-2);white-space:pre-wrap}
+.cquote .cquote{background:var(--surface-3)}
+.cqwho{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:2px;white-space:normal}
 .emo{font-size:1.15em;line-height:1;vertical-align:-0.1em}
 .emopick{display:flex;flex-wrap:wrap;gap:2px}
 .emo-btn{appearance:none;border:0;background:transparent;color:inherit;cursor:pointer;padding:0;width:32px;height:32px;border-radius:var(--radius-sm);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center}

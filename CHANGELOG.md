@@ -32,6 +32,8 @@ All notable changes to Spot++ are documented here. The format follows
 
 ### Added
 
+- Comments show Spotnet markup properly: quotes (also nested) with the name of who is quoted, bold, italic, line breaks, web links and `spotnet://` links that open the spot in Spot++. The markup is parsed into plain elements, never inserted as HTML; anything else stays text.
+
 - When a film or series without IMDb or TVDB link gives no single match by name, the download waits and a window shows what Radarr or Sonarr suggests (cover, title, year, a bit of the overview, whether it is already in the library, a link to TMDB or TVDB). You can search further, pick the right one (it is added and the download goes in the app's category) or download without Radarr/Sonarr. `GET /api/v1/arr/search` serves the search. Covers are fetched by Spot++ itself (`GET /api/v1/arr/poster`, only from the TMDB and TVDB image hosts over HTTPS, at most 4 MB), so the browser never contacts those services.
 - Icons for categories and types in the sidebar (film, series, book, album, podcast, game controller and so on); a spot without an image shows the icon of its type.
 

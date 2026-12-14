@@ -625,3 +625,25 @@ func mediaNames(d *store.Detail) ([]string, int) {
 	}
 	return names, year
 }
+
+// spotByMsgID finds the spot a spotnet:// link in a comment points to.
+func (a *API) spotByMsgID(w http.ResponseWriter, r *http.Request) error {
+	m := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("m")), "<"), ">")
+	if !spotnet.ValidMessageID(m) || len(m) > 250 {
+		return errBadRequest
+	}
+	id, err := a.Store.IDByMessageID(r.Context(), m)
+	if err != nil {
+		return err
+	}
+	u := userFrom(r)
+	d, err := a.Store.Get(r.Context(), id, u.ID, u.PrevVisit)
+	if err != nil {
+		return err
+	}
+	if d.Adult && !u.Can(auth.PermAdult) {
+		return errNotFound
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": id})
+	return nil
+}

@@ -120,7 +120,7 @@
     "no_description": "This spot has no description.", "full_pending": "The description is fetched with the next retrieve.",
     "full_unavailable": "The full spot is no longer on your Usenet server.", "more_by": "More by {poster}", "no_more": "No other spots"
   },
-  "comments": { "smileys": "Smileys",
+  "comments": { "quote_by": "{name} wrote:", "open_spot": "Open this spot", "spot_unknown": "This spot has not been retrieved (yet).", "smileys": "Smileys",
     "none": "No comments yet.", "unknown": "Unknown", "you": "You", "pending": "The text of this comment is fetched with the next retrieve.",
     "post_title": "Post a comment", "placeholder": "How was the quality? Did it complete?", "rating": "Rating", "no_rating": "None",
     "post": "Post", "posting": "Signing, computing hashcash and posting…", "posted": "Posted to Usenet.",

@@ -120,7 +120,7 @@
     "no_description": "Deze spot heeft geen omschrijving.", "full_pending": "De omschrijving wordt bij de volgende retrieve opgehaald.",
     "full_unavailable": "De volledige spot staat niet meer op je Usenet-server.", "more_by": "Meer van {poster}", "no_more": "Geen andere spots"
   },
-  "comments": { "smileys": "Smileys",
+  "comments": { "quote_by": "{name} schreef:", "open_spot": "Open deze spot", "spot_unknown": "Deze spot is (nog) niet opgehaald.", "smileys": "Smileys",
     "none": "Nog geen reacties.", "unknown": "Onbekend", "you": "Jij", "pending": "De tekst van deze reactie wordt bij de volgende retrieve opgehaald.",
     "post_title": "Reactie plaatsen", "placeholder": "Hoe was de kwaliteit? Compleet binnengekomen?", "rating": "Waardering", "no_rating": "Geen",
     "post": "Plaatsen", "posting": "Ondertekenen, hashcash berekenen en plaatsen…", "posted": "Geplaatst op Usenet.",
