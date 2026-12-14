@@ -147,33 +147,26 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 	if err := decode(r, &req); err != nil {
 		return err
 	}
-	ip := a.clientIP(r)
-	keys := []string{"ip:" + ip, "user:" + strings.ToLower(strings.TrimSpace(req.Username))}
-	for _, k := range keys {
-		if d := a.Auth.Limiter.Blocked(k); d > 0 {
+	// Failed logins are limited per address (5), and per user name over
+	// all addresses together (100): someone else cannot lock you out with
+	// a few wrong passwords, and mass guessing is still stopped.
+	ipKey := "ip:" + a.clientIP(r)
+	userKey := "user:" + strings.ToLower(strings.TrimSpace(req.Username))
+	for _, d := range []time.Duration{a.Auth.Limiter.Blocked(ipKey), a.Auth.UserLimiter.Blocked(userKey)} {
+		if d > 0 {
 			return &Error{Status: http.StatusTooManyRequests, Code: "login_blocked", Params: map[string]any{"seconds": int(d.Seconds()) + 1}}
 		}
 	}
 	u, err := a.Auth.Authenticate(r.Context(), req.Username, req.Password)
 	if err != nil {
-		blocked := false
-		for _, k := range keys {
-			if a.Auth.Limiter.Fail(k) {
-				blocked = true
-			}
-		}
-		if blocked {
+		blockedIP := a.Auth.Limiter.Fail(ipKey)
+		blockedUser := a.Auth.UserLimiter.Fail(userKey)
+		if blockedIP || blockedUser {
 			return &Error{Status: http.StatusTooManyRequests, Code: "login_blocked", Params: map[string]any{"seconds": 300}}
 		}
-		left := a.Auth.Limiter.Remaining(keys[0])
-		if l2 := a.Auth.Limiter.Remaining(keys[1]); l2 < left {
-			left = l2
-		}
-		return &Error{Status: http.StatusUnauthorized, Code: "invalid_login", Params: map[string]any{"left": left}}
+		return &Error{Status: http.StatusUnauthorized, Code: "invalid_login", Params: map[string]any{"left": a.Auth.Limiter.Remaining(ipKey)}}
 	}
-	for _, k := range keys {
-		a.Auth.Limiter.Reset(k)
-	}
+	a.Auth.Limiter.Reset(ipKey)
 	return a.startSession(w, r, u, req.Remember)
 }
 

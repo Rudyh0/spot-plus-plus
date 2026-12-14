@@ -256,7 +256,7 @@
       "web_url": "Adres in je browser", "web_url_d": "Waar \"openen\" naartoe gaat, als dat anders is dan het adres hierboven (bijvoorbeeld een interne Docker-naam). Leeg = het adres hierboven.",
       "mapping_hint": "Test de verbinding om uit de categorieën van je client te kiezen."
     },
-    "images": {
+    "images": { "external": "Afbeeldingen van websites", "external_d": "Sommige oudere spots verwijzen naar een afbeelding op een website. Om die te tonen, haalt Spot++ hem op vanaf je server. Die website ziet dan het IP-adres van je server en dat iemand deze spot bekeek; de spotter kan zo meekijken. Standaard uit: dan toont Spot++ alleen afbeeldingen die op Usenet staan.",
       "title": "Afbeeldingscache", "used": "{used} van {max} gebruikt", "used_unlimited": "{used} gebruikt", "count": "{count} afbeeldingen",
       "max_d": "Oudste en minst bekeken afbeeldingen worden eerst verwijderd", "note": "Afbeeldingen worden verkleind tot een thumbnail (88 px) en een detail (640 px).",
       "clear": "Cache legen", "clear_title": "Cache legen?", "clear_text": "Alle afbeeldingen en NZB's in de cache worden verwijderd. Ze worden opnieuw opgehaald zodra iemand ze bekijkt.",

@@ -82,10 +82,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.out = "json"
 	}
 	t := strings.ToLower(p.get("t"))
-	if h.Record != nil && t != "" {
-		h.Record(r.UserAgent())
-	}
+	// Requests are only counted with a valid API key, so strangers cannot
+	// fill the statistics.
 	if t == "caps" {
+		if key := p.get("apikey"); key != "" && h.Record != nil {
+			if _, err := h.Auth.UserByAPIKey(r.Context(), key); err == nil {
+				h.Record(r.UserAgent())
+			}
+		}
 		h.caps(w, p)
 		return
 	}
@@ -106,6 +110,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, p, ErrCredentials, "Incorrect user credentials")
 		return
+	}
+	if h.Record != nil {
+		h.Record(r.UserAgent())
 	}
 	h.serve(w, p, u, t, key)
 }

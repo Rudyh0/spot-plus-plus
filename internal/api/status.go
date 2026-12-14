@@ -363,7 +363,9 @@ func (l *ArrLog) Count(ua string) {
 		l.day, l.count, l.clients = day, 0, map[string]bool{}
 	}
 	l.count++
-	l.clients[clientName(ua)] = true
+	if len(l.clients) < 50 {
+		l.clients[clientName(ua)] = true
+	}
 }
 
 // Today returns the number of requests today (since the last start).

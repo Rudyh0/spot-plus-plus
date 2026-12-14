@@ -49,6 +49,7 @@ type settingsPatch struct {
 	ImportAdult    *bool             `json:"import_adult"`
 	SpamThreshold  *int              `json:"spam_threshold"`
 	ImageCacheMB   *int              `json:"image_cache_mb"`
+	ExternalImages *bool             `json:"external_images"`
 	ClientType     *string           `json:"client_type"`
 	ClientURL      *string           `json:"client_url"`
 	ClientWebURL   *string           `json:"client_web_url"`
@@ -93,6 +94,7 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 	if err := decode(r, &p); err != nil {
 		return err
 	}
+	old := a.Settings.Get()
 	app, err := a.Settings.Update(r.Context(), func(s *setApp) error {
 		if p.NNTP != nil {
 			if !validServer(p.NNTP) {
@@ -175,6 +177,9 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 				return badSetting("spam_threshold")
 			}
 			s.SpamThreshold = *p.SpamThreshold
+		}
+		if p.ExternalImages != nil {
+			s.ExternalImages = *p.ExternalImages
 		}
 		if p.ImageCacheMB != nil {
 			if *p.ImageCacheMB < 0 {
@@ -291,10 +296,52 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// A password or API key belongs to the address it was entered for:
+	// when the address changes, it is removed and must be entered again.
+	// Otherwise whoever changes the address receives the stored secret.
+	for _, name := range staleSecrets(old, app) {
+		if err := a.Settings.SetSecret(r.Context(), name, ""); err != nil {
+			return err
+		}
+	}
 	a.Retrieve.Reschedule()
 	a.Auth.Audit(r.Context(), userFrom(r).ID, "settings.update", "")
-	writeJSON(w, http.StatusOK, map[string]any{"settings": app})
+	has := map[string]bool{}
+	for _, n := range secretNames {
+		has[n] = a.Settings.HasSecret(r.Context(), n)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"settings": app, "secrets": has})
 	return nil
+}
+
+// sameAddr compares two addresses (host names or URLs) the way they are
+// stored.
+func sameAddr(a, b string) bool {
+	norm := func(s string) string { return strings.ToLower(strings.TrimRight(strings.TrimSpace(s), "/")) }
+	return norm(a) == norm(b)
+}
+
+func sameServer(a, b settings.Server) bool { return sameAddr(a.Host, b.Host) && a.Port == b.Port }
+
+// staleSecrets lists the secrets whose address changed.
+func staleSecrets(old, cur setApp) []string {
+	var out []string
+	if !sameServer(old.NNTP, cur.NNTP) {
+		out = append(out, settings.SecretNNTPPassword)
+	}
+	if !sameServer(old.Post, cur.Post) {
+		out = append(out, settings.SecretPostPassword)
+	}
+	if old.Client.Type != cur.Client.Type || !sameAddr(old.Client.URL, cur.Client.URL) {
+		out = append(out, settings.SecretClientAPIKey, settings.SecretClientPassword)
+	}
+	if !sameAddr(old.Radarr.URL, cur.Radarr.URL) {
+		out = append(out, settings.SecretRadarrKey)
+	}
+	if !sameAddr(old.Sonarr.URL, cur.Sonarr.URL) {
+		out = append(out, settings.SecretSonarrKey)
+	}
+	return out
 }
 
 func (a *API) putSecret(w http.ResponseWriter, r *http.Request) error {
@@ -339,11 +386,14 @@ func (a *API) testServer(w http.ResponseWriter, r *http.Request) error {
 	if req.Password != nil {
 		pw = *req.Password
 	} else {
-		name := settings.SecretNNTPPassword
+		// The stored password only goes to the server it was saved for.
+		name, saved := settings.SecretNNTPPassword, a.Settings.Get().NNTP
 		if req.Post {
-			name = settings.SecretPostPassword
+			name, saved = settings.SecretPostPassword, a.Settings.Get().Post
 		}
-		pw, _ = a.Settings.Secret(r.Context(), name)
+		if sameServer(req.Server, saved) {
+			pw, _ = a.Settings.Secret(r.Context(), name)
+		}
 	}
 	cfg := nntp.Config{Host: req.Server.Host, Port: req.Server.Port, TLS: req.Server.TLS, Username: req.Server.Username, Password: pw, Timeout: 20 * time.Second}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
@@ -416,11 +466,15 @@ func (a *API) testClient(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	secret := ""
-	if req.Secret != nil {
+	saved := a.Settings.Get().Client
+	switch {
+	case req.Secret != nil:
 		secret = *req.Secret
-	} else if req.Type == "sabnzbd" {
+	case req.Type != saved.Type || !sameAddr(req.URL, saved.URL):
+		// The stored secret only goes to the client it was saved for.
+	case req.Type == "sabnzbd":
 		secret, _ = a.Settings.Secret(r.Context(), settings.SecretClientAPIKey)
-	} else {
+	default:
 		secret, _ = a.Settings.Secret(r.Context(), settings.SecretClientPassword)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
@@ -737,18 +791,19 @@ func (a *API) testArr(w http.ResponseWriter, r *http.Request) error {
 	if err := decode(r, &req); err != nil {
 		return err
 	}
-	name := settings.SecretRadarrKey
+	name, saved := settings.SecretRadarrKey, a.Settings.Get().Radarr
 	switch req.App {
 	case arr.Radarr:
 	case arr.Sonarr:
-		name = settings.SecretSonarrKey
+		name, saved = settings.SecretSonarrKey, a.Settings.Get().Sonarr
 	default:
 		return errBadRequest
 	}
 	key := ""
 	if req.APIKey != nil {
 		key = strings.TrimSpace(*req.APIKey)
-	} else {
+	} else if sameAddr(req.URL, saved.URL) {
+		// The stored key only goes to the address it was saved for.
 		key, _ = a.Settings.Secret(r.Context(), name)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)

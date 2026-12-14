@@ -107,7 +107,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	a.Hub = events.NewHub()
 	a.Usenet = &usenet.Client{Settings: set, Config: opt.NNTPConfig}
 	a.Cache = &cache.Cache{Dir: filepath.Join(opt.DataDir, "cache"), DB: d, Limit: func() int64 { return int64(set.Get().ImageCacheMB) << 20 }}
-	a.Images = &images.Service{Cache: a.Cache, Usenet: a.Usenet}
+	a.Images = &images.Service{Cache: a.Cache, Usenet: a.Usenet, External: func() bool { return set.Get().ExternalImages }}
 	a.Downloads = &downloads.Service{Store: a.Store, Settings: set, Cache: a.Cache, Usenet: a.Usenet, Log: log}
 	a.Retrieve = &retrieve.Manager{Store: a.Store, Settings: set, Log: log, NNTPConfig: opt.NNTPConfig}
 	nz := newznab.New()

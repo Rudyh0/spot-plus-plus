@@ -8,6 +8,12 @@ PGID="${PGID:-1000}"
 DATA_DIR="${SPOTPP_DATA_DIR:-/data}"
 
 if [ "$(id -u)" = "0" ]; then
+  # Running Spot++ itself as root would give anyone who finds a hole in it
+  # root inside the container.
+  if [ "$PUID" = "0" ] || [ "$PGID" = "0" ]; then
+    echo "spotpp: PUID and PGID must not be 0 (root). Use the IDs of a normal user, for example 1000." >&2
+    exit 1
+  fi
   mkdir -p "$DATA_DIR"
 
   # Only Spot++ writes to this volume, so it can be given to the right user.
@@ -16,11 +22,11 @@ if [ "$(id -u)" = "0" ]; then
     chown -R "$PUID:$PGID" "$DATA_DIR"
   fi
 
-  # Docker secrets are mounted as root-only files; make the master key
-  # readable for the app user without copying it anywhere.
+  # The master key must be readable for the app user, and for nobody else
+  # on the host.
   if [ -f /run/secrets/spotpp_master_key ] && ! su-exec "$PUID:$PGID" test -r /run/secrets/spotpp_master_key; then
     echo "spotpp: /run/secrets/spotpp_master_key is not readable for user $PUID:$PGID." >&2
-    echo "spotpp: give the secret file mode 0444, or set uid/gid on the secret in your compose file." >&2
+    echo "spotpp: on the host, run:  chown $PUID:$PGID spotpp_master_key && chmod 0400 spotpp_master_key" >&2
     exit 1
   fi
 

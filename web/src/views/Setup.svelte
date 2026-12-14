@@ -2,7 +2,7 @@
   import Icon from '../components/Icon.svelte'
   import Logo from '../components/Logo.svelte'
   import { get, post, put } from '../lib/api'
-  import { errText, i18n, t, has } from '../lib/i18n.svelte'
+  import { errText, i18n, t, th, has } from '../lib/i18n.svelte'
   import { afterLogin, app, setSession } from '../lib/state.svelte'
   import { navigate } from '../lib/router.svelte'
   import { size } from '../lib/format'
@@ -168,10 +168,11 @@
         }
         case '4': {
           if (!srvTest?.ok) throw { message: t('setup.server.test_first') }
-          await put('/admin/settings', { nntp: { host: W.host.trim(), port: +W.port, tls: W.tls, username: W.nuser.trim() }, post_separate: W.postSep, post: { host: W.phost.trim(), port: +W.pport || 563, tls: W.ptls, username: W.puser.trim() } })
+          const saved = await put<{ secrets?: Record<string, boolean> }>('/admin/settings', { nntp: { host: W.host.trim(), port: +W.port, tls: W.tls, username: W.nuser.trim() }, post_separate: W.postSep, post: { host: W.phost.trim(), port: +W.pport || 563, tls: W.ptls, username: W.puser.trim() } })
           if (W.npw) await put('/admin/secrets', { name: 'nntp.password', value: W.npw })
           if (W.postSep && W.ppw) await put('/admin/secrets', { name: 'post.password', value: W.ppw })
-          W.npwSet = W.npwSet || !!W.npw
+          // A new address removes the stored password (see the API).
+          W.npwSet = !!W.npw || !!saved.secrets?.['nntp.password']
           break
         }
         case '5':
@@ -195,8 +196,9 @@
               continue
             }
             if (!arrTest[k]?.ok) throw { message: t('setup.sarr.test_first', { app: arrName(k) }) }
-            if (f.key.trim()) await put('/admin/secrets', { name: k + '.apikey', value: f.key.trim() })
+            // Address first: a new address removes the key stored for the old one.
             await put('/admin/settings', { [k]: { enabled: true, url: f.url.trim(), quality_profile: f.profile, root_folder: f.root, category: f.category.trim(), monitor: f.monitor } })
+            if (f.key.trim()) await put('/admin/secrets', { name: k + '.apikey', value: f.key.trim() })
             f.enabled = true
             f.keySet = f.keySet || !!f.key.trim()
           }
@@ -414,7 +416,7 @@ secrets:
         <dt>{t('setup.s9.admin')}</dt><dd>{app.user?.username}</dd>
         <dt>{t('setup.s9.storage')}</dt><dd>{t('setup.s9.storage_v')}</dd>
         <dt>{t('setup.s9.server')}</dt><dd>{W.host}:{W.port} · {W.tls ? 'TLS' : t('setup.s9.no_tls')}{W.postSep ? ' · ' + t('setup.s9.post', { host: W.phost }) : ''}</dd>
-        <dt>{t('setup.s9.conns')}</dt><dd>{@html t('setup.s9.conns_v', { init: W.init, maint: W.maint })}</dd>
+        <dt>{t('setup.s9.conns')}</dt><dd>{@html th('setup.s9.conns_v', { init: W.init, maint: W.maint })}</dd>
         <dt>{t('setup.s9.period')}</dt><dd>{t('setup.s6.range.' + W.range)}{W.backfill ? t('setup.s9.then_backfill') : ''}</dd>
         <dt>{t('setup.s9.content')}</dt><dd>{[t('setup.s9.full'), W.comments && t('setup.s9.comments'), W.reports && t('setup.s9.reports'), W.adult && t('setup.s9.adult')].filter(Boolean).join(', ')}</dd>
         <dt>{t('setup.s9.client')}</dt><dd>{W.client === 'none' ? t('setup.s9.no_client') : (W.client === 'sabnzbd' ? 'SABnzbd' : 'NZBGet') + ' · ' + W.curl}</dd>

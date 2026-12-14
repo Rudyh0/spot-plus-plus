@@ -6,6 +6,18 @@ All notable changes to Spot++ are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Built with Go 1.27; Go 1.24 no longer gets security fixes. Every build now runs `govulncheck`, and a start-up test of the image with the hardened container settings.
+- Comments and reports: control characters are removed from every header value (spot title, nickname, newsgroup). Before, a spot title with a hidden line break could add header lines to your comment, such as another newsgroup. Titles, tags, posters, file names and display names are cleaned on input as well.
+- Images: at most two are decoded at the same time, and images over 16 megapixels are refused before decoding. Before, a small file could unpack to hundreds of megabytes, many at once.
+- Images that live on a website are no longer fetched by default (Settings › Images): fetching them showed that website your server's IP address. Images on Usenet are not affected.
+- A stored password or API key belongs to its address: changing the address of the news server, download client, Radarr or Sonarr removes the stored secret, and the test buttons never send a stored secret to another address.
+- At most two passwords are checked at the same time, so a burst of logins cannot use gigabytes of memory.
+- Failed logins are limited per address (5) and per user name over all addresses (100). Someone else can no longer lock you out with a few wrong passwords.
+- Spot website links only work for http(s); values shown in translated texts with markup are escaped; the Newznab API only counts clients with a valid API key.
+- The container refuses PUID or PGID 0. The example compose file adds `no-new-privileges`, drops all capabilities except those needed at start-up, and sets memory and process limits. The master key should be `0400`, owned by PUID (the old advice was 0444).
+
 ### Changed
 
 - The logo is larger: 36 px in the sidebar, 30 px in the mobile bar, 44 px on the login page.

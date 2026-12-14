@@ -78,7 +78,11 @@ type App struct {
 	ImportAdult   bool   `json:"import_adult"`
 	SpamThreshold int    `json:"spam_threshold"` // hide spots with this many reports; 0 = never
 
-	ImageCacheMB   int  `json:"image_cache_mb"` // 0 = unlimited
+	ImageCacheMB int `json:"image_cache_mb"` // 0 = unlimited
+	// ExternalImages: also load spot images that live on a website instead
+	// of on Usenet. Off by default: fetching them tells that website the
+	// server's IP address and that someone looked at the spot.
+	ExternalImages bool `json:"external_images"`
 	PrefetchImages bool `json:"prefetch_images"`
 
 	Client          Client `json:"client"`

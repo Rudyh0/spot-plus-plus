@@ -107,7 +107,11 @@ type Service struct {
 	db *db.DB
 	// Limiter limits login attempts.
 	Limiter *Limiter
-	now     func() time.Time
+	// UserLimiter counts failed logins per user name from all addresses
+	// together, with a high limit: enough to stop mass guessing, too high for
+	// someone else to lock you out by typing a wrong password a few times.
+	UserLimiter *Limiter
+	now         func() time.Time
 }
 
 // later writes activity (last seen, last visit) in the background, so a
@@ -119,7 +123,7 @@ func (s *Service) Wait() { s.db.Wait() }
 
 // New returns a service.
 func New(d *db.DB) *Service {
-	return &Service{db: d, Limiter: NewLimiter(5, 15*time.Minute, 5*time.Minute), now: time.Now}
+	return &Service{db: d, Limiter: NewLimiter(5, 15*time.Minute, 5*time.Minute), UserLimiter: NewLimiter(100, 15*time.Minute, 5*time.Minute), now: time.Now}
 }
 
 // Errors.

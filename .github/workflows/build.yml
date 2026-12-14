@@ -117,6 +117,36 @@ jobs:
             org.opencontainers.image.description=A modern Spotnet client and Newznab indexer in one container.
             org.opencontainers.image.licenses=MIT
 
+      # Start the image the way the example compose file does (no new
+      # privileges, only the capabilities the start-up needs, memory and
+      # process limits, the master key as a 0400 file) and check that it
+      # comes up healthy, uses the secret, and refuses to run as root.
+      - name: Build for the smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: spotpp:smoke
+          cache-from: type=gha
+      - name: Smoke test with the hardened settings
+        run: |
+          mkdir -p /tmp/smoke/data
+          openssl rand -base64 32 > /tmp/smoke/key
+          sudo chown 1000:1000 /tmp/smoke/key && sudo chmod 0400 /tmp/smoke/key
+          docker run -d --name smoke -p 8384:8384 \
+            --security-opt no-new-privileges:true --cap-drop ALL \
+            --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add SETUID --cap-add SETGID \
+            --memory 2g --pids-limit 512 -e PUID=1000 -e PGID=1000 \
+            -v /tmp/smoke/data:/data -v /tmp/smoke/key:/run/secrets/spotpp_master_key:ro \
+            spotpp:smoke
+          for i in $(seq 30); do curl -fs http://127.0.0.1:8384/healthz && break; sleep 2; done
+          curl -fs http://127.0.0.1:8384/healthz || (docker logs smoke; exit 1)
+          if docker logs smoke 2>&1 | grep -q "no Docker secret"; then docker logs smoke; exit 1; fi
+          docker top smoke -o uid,comm
+          test "$(docker top smoke -o uid,comm | awk '$2=="spotpp"{print $1}')" = 1000 || exit 1
+          if docker run --rm -e PUID=0 spotpp:smoke; then echo "started as root"; exit 1; fi
+
       - uses: docker/build-push-action@v7
         with:
           context: .

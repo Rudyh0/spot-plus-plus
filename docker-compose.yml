@@ -1,11 +1,16 @@
 # Example installation: one container, one volume, one secret.
-# Create the secret once with:  openssl rand -base64 32 > spotpp_master_key
+# Create the secret once, readable only for the user in PUID/PGID:
+#   openssl rand -base64 32 > spotpp_master_key
+#   chown 1000:1000 spotpp_master_key && chmod 0400 spotpp_master_key
 services:
   spotpp:
     image: ghcr.io/rudyh0/spot-plus-plus:latest
     container_name: spotpp
     restart: unless-stopped
     ports:
+      # Docker opens a published port past the host's firewall. Publish it
+      # only on the address you use (your LAN or VPN address, or 127.0.0.1
+      # behind a reverse proxy) and do not forward it to the internet.
       - "8384:8384"
     environment:
       - PUID=1000
@@ -18,6 +23,15 @@ services:
       # - /mnt/nas/spotpp-backups:/data/backups
     secrets:
       - spotpp_master_key
+    # Hardening: no new privileges, only the capabilities the start-up needs
+    # (handing the volume to PUID/PGID and switching to that user), and
+    # limits so Spot++ can never take the whole machine down with it.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETUID, SETGID]
+    mem_limit: 2g
+    pids_limit: 512
 
 secrets:
   spotpp_master_key:

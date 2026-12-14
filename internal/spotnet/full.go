@@ -217,7 +217,7 @@ func parseSpotXML(raw string, f *Full) error {
 			case "description":
 				f.Description = cleanText(text.String())
 			case "website":
-				f.Website = strings.TrimSpace(val)
+				f.Website = webLink(val)
 			case "tag":
 				f.Tag = cleanLine(val)
 			case "poster":
@@ -287,6 +287,17 @@ func cleanText(s string) string {
 	s = html.UnescapeString(strings.TrimSpace(s))
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "?")
+	}
+	return s
+}
+
+// webLink keeps a spot's website only when it is a plain http(s) address:
+// it becomes a link on the spot page.
+func webLink(s string) string {
+	s = HeaderValue(s)
+	l := strings.ToLower(s)
+	if !strings.HasPrefix(l, "http://") && !strings.HasPrefix(l, "https://") || strings.ContainsAny(s, " <>\"") {
+		return ""
 	}
 	return s
 }

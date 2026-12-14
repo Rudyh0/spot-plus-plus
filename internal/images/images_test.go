@@ -9,6 +9,8 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -75,6 +77,19 @@ func TestProcessAndCache(t *testing.T) {
 	}
 	if _, err := s.Get(ctx, 2, ref, cache.KindThumb); err != ErrNoImage || u.calls != 2 {
 		t.Fatalf("missing not remembered: %d", u.calls)
+	}
+	// Images on websites are not fetched unless allowed, and not marked
+	// missing, so they appear once allowed.
+	var hits int
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))
+	defer web.Close()
+	allowed := false
+	s.External = func() bool { return allowed }
+	if _, err := s.Get(ctx, 3, spotnet.ImageRef{URL: web.URL + "/x.jpg"}, cache.KindThumb); err != ErrNoImage || hits != 0 {
+		t.Fatalf("external image fetched while off: %v, %d hits", err, hits)
+	}
+	if c.Missing(ctx, 3) {
+		t.Fatal("external image marked missing while off")
 	}
 }
 

@@ -46,8 +46,10 @@
 
   async function patch(p: Record<string, unknown>, msg = t('settings.saved')) {
     try {
-      const r = await put<{ settings: any }>('/admin/settings', p)
+      const r = await put<{ settings: any; secrets?: Record<string, boolean> }>('/admin/settings', p)
       S = r.settings
+      // A changed address removes the password or key stored for it.
+      if (r.secrets) secrets = r.secrets
       toast(msg)
       if ('client_type' in p || 'client_categories' in p || 'radarr' in p || 'sonarr' in p) void loadBoot()
       if ('retrieve_every' in p) void refreshRetrieve()
@@ -170,8 +172,9 @@
   async function saveArr(k: string) {
     const { key, ...f } = arrForm[k]
     f.url = f.url.trim()
-    if (key.trim()) await setSecret(k + '.apikey', key.trim(), true)
+    // Address first: a new address removes the key stored for the old one.
     await patch({ [k]: f })
+    if (key.trim()) await setSecret(k + '.apikey', key.trim(), true)
   }
   const typeKeys = ['0z0', '0z1', '0z2', '0z3', '0z4', '1z0', '1z1', '1z2', '1z3', '2', '3']
 
@@ -368,6 +371,7 @@
         <div class="pad stack g8"><div class="spread"><span class="t">{S.image_cache_mb ? t('settings.images.used', { used: size(cacheUsed), max: size(S.image_cache_mb * 1048576) }) : t('settings.images.used_unlimited', { used: size(cacheUsed) })}</span><span class="hint tab">{sys ? t('settings.images.count', { count: sys.cached_images }) : ''}</span></div>
           {#if S.image_cache_mb}<div class="bar"><span style="width:{Math.min(100, (cacheUsed / (S.image_cache_mb * 1048576)) * 100)}%"></span></div>{/if}</div>
         <div class="sect">
+          <div class="setrow">{@render row(t('settings.images.external'), t('settings.images.external_d'))}<div class="ctl"><label class="switch"><input type="checkbox" checked={S.external_images} onchange={(e) => patch({ external_images: e.currentTarget.checked })} /><span class="tr"></span></label></div></div>
           <div class="setrow">{@render row(t('setup.s8.cache'), t('settings.images.max_d'))}<div class="ctl"><select class="input" style="width:200px" value={S.image_cache_mb} onchange={(e) => patch({ image_cache_mb: +(e.target as HTMLSelectElement).value })}>{#each [2048, 10240, 25600, 0] as v (v)}<option value={v}>{v ? size(v * 1048576) : t('settings.unlimited')}</option>{/each}</select></div></div>
         </div>
         <div class="spread pad" style="border-top:1px solid var(--border);padding:14px 20px"><span class="hint">{t('settings.images.note')}</span><button class="btn btn-sm" onclick={() => (ui.dialog = { kind: 'confirm', title: t('settings.images.clear_title'), text: t('settings.images.clear_text'), confirm: t('common.clear'), run: async () => { await post('/admin/cache/clear', { kind: '' }); sys = await get('/admin/system'); toast(t('settings.images.cleared')) } })}>{t('settings.images.clear')}</button></div></section>

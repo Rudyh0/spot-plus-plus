@@ -4,7 +4,7 @@
   import { SMILEYS } from '../lib/smileys'
   import { parseUbb, type UbbNode } from '../lib/ubb'
   import { get, post } from '../lib/api'
-  import { errText, num, t } from '../lib/i18n.svelte'
+  import { errText, num, t, th } from '../lib/i18n.svelte'
   import { app, can, codeName, lang, newznabName, pref, toast } from '../lib/state.svelte'
   import { fullDate, size, when, whenText } from '../lib/format'
   import { chips, genres, typeOf } from '../lib/spot'
@@ -170,7 +170,7 @@
           <div><dt>{t('spot.size')}</dt><dd class="tab">{size(spot.size)}</dd></div>
           <div><dt>{t('spot.files')}</dt><dd class="tab">{nzbFiles !== null ? t('spot.files_v', { count: nzbFiles, par2 }) : '—'}</dd></div>
           <div><dt>{t('spot.comments')}</dt><dd class="tab">{spot.comments}{spot.rating ? ' · ★ ' + num(spot.rating, 1) : ''}</dd></div>
-          <div><dt>{t('spot.website')}</dt><dd>{#if spot.website}<a class="link" href={spot.website} target="_blank" rel="noopener noreferrer nofollow">{spot.website.replace(/^https?:\/\//, '').slice(0, 40)}</a>{:else}<span class="muted">{t('common.none')}</span>{/if}</dd></div>
+          <div><dt>{t('spot.website')}</dt><dd>{#if spot.website && /^https?:\/\//i.test(spot.website)}<a class="link" href={spot.website} target="_blank" rel="noopener noreferrer nofollow">{spot.website.replace(/^https?:\/\//, '').slice(0, 40)}</a>{:else}<span class="muted">{t('common.none')}</span>{/if}</dd></div>
         </dl>
         <div class="row-flex">
           {#if can('download')}
@@ -247,7 +247,7 @@
               {#if showEmo}<div class="emopick" id="emopick" role="group" aria-label={t('comments.smileys')}>{#each Object.entries(SMILEYS) as [code, emoji] (code)}<button type="button" class="emo-btn" title="[img={code}]" aria-label={code} onclick={() => insertSmiley(code)}>{emoji}</button>{/each}</div>{/if}
               <div class="spread"><div class="row-flex" style="gap:12px"><button type="button" class="btn btn-ghost btn-sm" aria-expanded={showEmo} aria-controls="emopick" onclick={() => (showEmo = !showEmo)}><span style="font-size:16px;line-height:1">🙂</span>{t('comments.smileys')}</button><label class="row-flex" style="gap:8px;font-size:13px">{t('comments.rating')}<select class="input" style="height:34px;width:auto;font-size:13px" bind:value={cRating}><option value={0}>{t('comments.no_rating')}</option>{#each [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as x (x)}<option value={x}>{x}</option>{/each}</select></label></div>
                 <button class="btn btn-primary" disabled={cBusy || !cText.trim()}>{t('comments.post')}</button></div>
-              <div class="hint">{#if cState}<span class="row-flex" style="gap:8px">{#if cBusy}<span class="dot run"></span>{:else}<Icon name="check" size={16} sw={2} />{/if}{cState}</span>{:else}{@html t('comments.signed', { name: app.incognito ? t('comments.anonymous') : app.user?.display_name || '', group: groups?.comments || '' })}{/if}</div>
+              <div class="hint">{#if cState}<span class="row-flex" style="gap:8px">{#if cBusy}<span class="dot run"></span>{:else}<Icon name="check" size={16} sw={2} />{/if}{cState}</span>{:else}{@html th('comments.signed', { name: app.incognito ? t('comments.anonymous') : app.user?.display_name || '', group: groups?.comments || '' })}{/if}</div>
             </form>
           {/if}
         </div>

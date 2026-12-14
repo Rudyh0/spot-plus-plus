@@ -34,7 +34,7 @@ func HashPassword(pw string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := argon2.IDKey([]byte(pw), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	key := idKey([]byte(pw), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
 }
@@ -58,7 +58,7 @@ func CheckPassword(hash, pw string) bool {
 	if err != nil || len(want) == 0 {
 		return false
 	}
-	got := argon2.IDKey([]byte(pw), salt, t, m, p, uint32(len(want)))
+	got := idKey([]byte(pw), salt, t, m, p, uint32(len(want)))
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
@@ -67,3 +67,15 @@ var dummyHash, _ = HashPassword("this-is-not-a-real-password")
 
 // errNoHash marks accounts that have no password yet (invited users).
 var errNoHash = errors.New("no password set")
+
+// hashSlots limits how many passwords are hashed at the same time. Each
+// hash uses 64 MB on purpose (that is what makes guessing expensive); a
+// burst of simultaneous logins must not add up to gigabytes. Others wait
+// their turn.
+var hashSlots = make(chan struct{}, 2)
+
+func idKey(pw, salt []byte, t, m uint32, p uint8, n uint32) []byte {
+	hashSlots <- struct{}{}
+	defer func() { <-hashSlots }()
+	return argon2.IDKey(pw, salt, t, m, p, n)
+}

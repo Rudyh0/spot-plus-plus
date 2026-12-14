@@ -58,10 +58,14 @@ type Fetcher interface {
 
 // Service serves cached images.
 type Service struct {
-	Cache   *cache.Cache
-	Usenet  Fetcher
-	HTTP    *http.Client // for URL images; nil = a safe default
-	flights sync.Map     // spotID -> *flight (one fetch per spot at a time)
+	Cache  *cache.Cache
+	Usenet Fetcher
+	HTTP   *http.Client // for URL images; nil = a safe default
+	// External reports whether images on websites may be fetched. nil or
+	// false: only images on Usenet. Fetching from a website shows that
+	// website the server's IP address.
+	External func() bool
+	flights  sync.Map // spotID -> *flight (one fetch per spot at a time)
 }
 
 type flight struct {
@@ -110,6 +114,10 @@ func (s *Service) load(ctx context.Context, spotID int64, ref spotnet.ImageRef) 
 			raw = spotnet.DecodeImage(raw)
 		}
 	} else {
+		if s.External == nil || !s.External() {
+			// Not marked missing: the image appears once this is allowed.
+			return ErrNoImage
+		}
 		raw, err = s.fetchURL(ctx, ref.URL)
 	}
 	if err != nil {

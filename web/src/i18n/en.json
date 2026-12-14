@@ -256,7 +256,7 @@
       "web_url": "Address in your browser", "web_url_d": "Where \"open\" goes when it differs from the address above (for example a Docker-internal name). Empty = the address above.",
       "mapping_hint": "Test the connection to choose from your client's categories."
     },
-    "images": {
+    "images": { "external": "Images from websites", "external_d": "Some older spots point to an image on a website. To show it, Spot++ fetches it from your server. That website then sees your server's IP address and that someone viewed this spot; the spotter can watch along this way. Off by default: Spot++ then only shows images that are on Usenet.",
       "title": "Image cache", "used": "{used} of {max} used", "used_unlimited": "{used} used", "count": "{count} images",
       "max_d": "The oldest and least viewed images are removed first", "note": "Images are scaled to a thumbnail (88 px) and a detail image (640 px).",
       "clear": "Clear cache", "clear_title": "Clear cache?", "clear_text": "All images and NZBs in the cache are removed. They are fetched again when someone views them.",

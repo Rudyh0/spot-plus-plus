@@ -43,6 +43,16 @@ export function t(key: string, params: Record<string, unknown> = {}): string {
   })
 }
 
+/** t() for texts shown with {@html}: the parameters are escaped, so a name
+ * or other value can never add markup. */
+export function th(key: string, params: Record<string, unknown> = {}): string {
+  const esc: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(params)) {
+    esc[k] = typeof v === 'string' ? v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!) : v
+  }
+  return t(key, esc)
+}
+
 /** Whether a key exists (for optional texts such as error codes). */
 export function has(key: string): boolean {
   return lookup(dicts[state.lang], key) !== undefined

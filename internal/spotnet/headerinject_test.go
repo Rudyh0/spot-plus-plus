@@ -60,3 +60,19 @@ func TestNoHeaderInjection(t *testing.T) {
 		t.Error("comment on an invalid message-id")
 	}
 }
+
+func TestWebLink(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://www.imdb.com/title/tt1/": "https://www.imdb.com/title/tt1/",
+		" http://example.com ":            "http://example.com",
+		"javascript:alert(1)":             "",
+		"JaVaScRiPt:alert(1)":             "",
+		"data:text/html,x":                "",
+		"//evil.example":                  "",
+		"https://x.example/\"onmouseover": "",
+	} {
+		if got := webLink(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}

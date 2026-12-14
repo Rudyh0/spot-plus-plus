@@ -408,6 +408,29 @@ func TestEndToEndAPI(t *testing.T) {
 		t.Fatalf("arr off: %v, category %q", mdl.Arr, sabCats[len(sabCats)-1])
 	}
 
+	// A stored key only goes to the address it was saved for: testing
+	// another address does not send it, and changing the address removes it.
+	var sentKey string
+	thief := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sentKey = r.Header.Get("X-Api-Key")
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer thief.Close()
+	c.do("POST", "/api/v1/admin/test/arr", map[string]any{"app": "radarr", "url": thief.URL}, nil)
+	if sentKey != "" {
+		t.Fatalf("stored Radarr key sent to another address: %q", sentKey)
+	}
+	if st := c.do("PUT", "/api/v1/admin/settings", map[string]any{"radarr": map[string]any{"enabled": true, "url": thief.URL, "quality_profile": 4, "root_folder": "/films", "category": "radarr-films", "monitor": "movie"}}, nil); st != 200 {
+		t.Fatalf("radarr address change: %d", st)
+	}
+	var sec struct {
+		Secrets map[string]bool `json:"secrets"`
+	}
+	c.do("GET", "/api/v1/admin/settings", nil, &sec)
+	if sec.Secrets["radarr.apikey"] {
+		t.Fatal("Radarr key kept after the address changed")
+	}
+
 	// Posting a comment goes to Usenet and shows up right away.
 	if st := c.do("POST", "/api/v1/spots/"+strconv.FormatInt(id, 10)+"/comments", map[string]any{"body": "Werkt prima!", "rating": 8}, &e); st != 200 {
 		t.Fatalf("comment: %d %v", st, e)
