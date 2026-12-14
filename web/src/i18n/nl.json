@@ -441,7 +441,7 @@
     "csrf": "Je sessie is verouderd. Vernieuw de pagina.", "bad_request": "Ongeldig verzoek.", "rate_limited": "Te veel verzoeken. Wacht even.",
     "internal": "Interne fout. Kijk in de containerlogs.", "setup_done": "Spot++ is al ingericht.", "login_blocked": "Te veel pogingen. Probeer het over {seconds} seconden opnieuw.",
     "setup_token": "De setup-code klopt niet. Je vindt hem in de containerlogs.", "weak_password": "Kies een wachtwoord van minimaal {min} tekens.",
-    "username_taken": "Deze gebruikersnaam bestaat al.", "bad_username": "Gebruikersnaam: 2 tot 32 tekens, letters, cijfers, punt, streepje of underscore.",
+    "username_taken": "Deze gebruikersnaam bestaat al.", "bad_display": "Weergavenaam: maximaal 64 tekens, zonder stuurtekens.", "bad_username": "Gebruikersnaam: 2 tot 32 tekens, letters, cijfers, punt, streepje of underscore.",
     "last_admin": "De laatste beheerder kan niet worden verwijderd of gedegradeerd.", "invalid_login": "Gebruikersnaam of wachtwoord klopt niet.",
     "link_invalid": "Deze link is verlopen of al gebruikt.", "account_disabled": "Dit account is uitgeschakeld.", "bad_pref": "Ongeldige voorkeur.",
     "wrong_password": "Je huidige wachtwoord klopt niet.", "bad_query": "Deze zoekopdracht kan niet worden uitgevoerd.",

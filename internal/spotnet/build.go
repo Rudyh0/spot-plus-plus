@@ -1,6 +1,7 @@
 package spotnet
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"strconv"
@@ -53,7 +54,9 @@ type BuiltArticle struct {
 func (a BuiltArticle) Bytes() []byte {
 	var b strings.Builder
 	for _, l := range a.Header {
-		b.WriteString(l + "\r\n")
+		// Last safety net: a header line never carries a line break, so
+		// nothing can add header lines or start the body early.
+		b.WriteString(strings.NewReplacer("\r", " ", "\n", " ").Replace(l) + "\r\n")
 	}
 	b.WriteString("\r\n")
 	for _, l := range a.Body {
@@ -175,13 +178,43 @@ type CommentPost struct {
 	Newsreader string
 }
 
+// HeaderValue makes text safe for a header line: control characters
+// (line breaks included) become spaces. Spot titles come from strangers
+// and may hide a line break to add their own header lines (another
+// newsgroup, for example) to a comment.
+func HeaderValue(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == 0x2028 || r == 0x2029 {
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(s)
+}
+
+// nickAddress is the address part of From: only letters, digits, dot, dash
+// and underscore.
+func nickAddress(nick string) string {
+	a := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '-' || r == '_' {
+			return r
+		}
+		return -1
+	}, nick)
+	if a == "" {
+		a = "spotter"
+	}
+	return a
+}
+
 func postHeaders(user, server *Signer, msgid, nickname string) ([]string, error) {
+	nickname = strings.NewReplacer("<", "", ">", "", "\"", "").Replace(HeaderValue(nickname))
 	userSig, err := user.Sign([]byte("<" + msgid + ">"))
 	if err != nil {
 		return nil, err
 	}
 	h := []string{
-		"From: " + ToLatin1(nickname) + " <" + strings.ReplaceAll(strings.TrimSpace(ToLatin1(nickname)), " ", "") + "@spot.net>",
+		"From: " + ToLatin1(nickname) + " <" + nickAddress(nickname) + "@spot.net>",
 		"X-User-Signature: " + PrepareBase64(userSig),
 		"X-User-Key: " + user.Public().KeyXML(),
 	}
@@ -214,11 +247,14 @@ func BuildComment(user, server *Signer, c CommentPost) (BuiltArticle, error) {
 	if err != nil {
 		return BuiltArticle{}, err
 	}
-	group := c.Newsgroup
+	if !ValidMessageID(c.SpotMsgID) {
+		return BuiltArticle{}, errors.New("invalid spot message-id")
+	}
+	group := HeaderValue(c.Newsgroup)
 	if group == "" {
 		group = "free.usenet"
 	}
-	subject := "Re: " + ToLatin1(c.SpotTitle)
+	subject := "Re: " + ToLatin1(HeaderValue(c.SpotTitle))
 	date := c.Stamp.UTC().Format(time.RFC1123Z)
 	h = append(h,
 		"Subject: "+subject,
@@ -227,7 +263,7 @@ func BuildComment(user, server *Signer, c CommentPost) (BuiltArticle, error) {
 		"Message-ID: <"+msgid+">",
 		"References: <"+c.SpotMsgID+">",
 		"X-User-Rating: "+strconv.Itoa(rating),
-		"X-Newsreader: "+c.Newsreader,
+		"X-Newsreader: "+HeaderValue(c.Newsreader),
 		"X-No-Archive: yes",
 		"Content-Type: text/plain; charset=ISO-8859-1",
 		"Content-Transfer-Encoding: 8bit",
@@ -256,11 +292,14 @@ func BuildReport(user, server *Signer, r ReportPost) (BuiltArticle, error) {
 	if err != nil {
 		return BuiltArticle{}, err
 	}
-	group := r.Newsgroup
+	if !ValidMessageID(r.SpotMsgID) {
+		return BuiltArticle{}, errors.New("invalid spot message-id")
+	}
+	group := HeaderValue(r.Newsgroup)
 	if group == "" {
 		group = "free.willey"
 	}
-	subject := "REPORT <" + r.SpotMsgID + "> " + ToLatin1(r.SpotTitle)
+	subject := "REPORT <" + r.SpotMsgID + "> " + ToLatin1(HeaderValue(r.SpotTitle))
 	date := r.Stamp.UTC().Format(time.RFC1123Z)
 	h = append(h,
 		"Subject: "+subject,
@@ -268,7 +307,7 @@ func BuildReport(user, server *Signer, r ReportPost) (BuiltArticle, error) {
 		"Date: "+date,
 		"Message-ID: <"+msgid+">",
 		"References: <"+r.SpotMsgID+">",
-		"X-Newsreader: "+r.Newsreader,
+		"X-Newsreader: "+HeaderValue(r.Newsreader),
 		"X-No-Archive: yes",
 		"Content-Type: text/plain; charset=ISO-8859-1",
 		"Content-Transfer-Encoding: 8bit",

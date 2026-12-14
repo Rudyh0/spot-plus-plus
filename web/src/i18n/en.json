@@ -441,7 +441,7 @@
     "csrf": "Your session is out of date. Refresh the page.", "bad_request": "Invalid request.", "rate_limited": "Too many requests. Wait a moment.",
     "internal": "Internal error. Check the container logs.", "setup_done": "Spot++ has already been set up.", "login_blocked": "Too many attempts. Try again in {seconds} seconds.",
     "setup_token": "The setup code is wrong. You find it in the container logs.", "weak_password": "Choose a password of at least {min} characters.",
-    "username_taken": "This username already exists.", "bad_username": "Username: 2 to 32 characters, letters, digits, dot, dash or underscore.",
+    "username_taken": "This username already exists.", "bad_display": "Display name: at most 64 characters, no control characters.", "bad_username": "Username: 2 to 32 characters, letters, digits, dot, dash or underscore.",
     "last_admin": "The last administrator cannot be removed or demoted.", "invalid_login": "Username or password is incorrect.",
     "link_invalid": "This link has expired or was already used.", "account_disabled": "This account is disabled.", "bad_pref": "Invalid preference.",
     "wrong_password": "Your current password is incorrect.", "bad_query": "This search cannot be run.",

@@ -130,6 +130,8 @@ func userErr(err error) error {
 		return apiErr(http.StatusConflict, "username_taken")
 	case errors.Is(err, auth.ErrBadUsername):
 		return apiErr(http.StatusBadRequest, "bad_username")
+	case errors.Is(err, auth.ErrBadDisplay):
+		return apiErr(http.StatusBadRequest, "bad_display")
 	case errors.Is(err, auth.ErrLastAdmin):
 		return apiErr(http.StatusConflict, "last_admin")
 	}

@@ -212,18 +212,18 @@ func parseSpotXML(raw string, f *Full) error {
 			switch strings.ToLower(name) {
 			case "title":
 				if strings.EqualFold(parent, "Posting") {
-					f.Title = cleanText(val)
+					f.Title = cleanLine(val)
 				}
 			case "description":
 				f.Description = cleanText(text.String())
 			case "website":
 				f.Website = strings.TrimSpace(val)
 			case "tag":
-				f.Tag = val
+				f.Tag = cleanLine(val)
 			case "poster":
-				f.Poster = val
+				f.Poster = cleanLine(val)
 			case "filename":
-				f.Filename = val
+				f.Filename = cleanLine(val)
 			case "size":
 				f.Size, _ = strconv.ParseInt(val, 10, 64)
 			case "created":
@@ -277,6 +277,11 @@ func parseSpotXML(raw string, f *Full) error {
 	f.Subcats, f.Z = normalize(f.Category, list)
 	return nil
 }
+
+// cleanLine is cleanText for one-line fields (title, tag, poster, file
+// name): no control characters, so they cannot break a header line or the
+// layout.
+func cleanLine(s string) string { return HeaderValue(cleanText(s)) }
 
 func cleanText(s string) string {
 	s = html.UnescapeString(strings.TrimSpace(s))

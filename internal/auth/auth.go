@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/rudyh0/spot-plus-plus/internal/db"
 )
@@ -127,6 +129,7 @@ var (
 	ErrExists       = errors.New("username already exists")
 	ErrLastAdmin    = errors.New("the last administrator cannot be removed or demoted")
 	ErrBadUsername  = errors.New("username: 2-32 characters, letters, digits, dot, dash or underscore")
+	ErrBadDisplay   = errors.New("display name: at most 64 characters, no control characters")
 )
 
 const userCols = `id, username, display_name, role, password_hash, perms, prefs, rsa_key, created_at, last_active, prev_visit, pw_changed_at, disabled`
@@ -216,7 +219,11 @@ func (s *Service) Create(ctx context.Context, username, display, role, password 
 	if !ValidRole(role) {
 		return nil, errors.New("unknown role")
 	}
-	if strings.TrimSpace(display) == "" {
+	display, err := cleanDisplay(display)
+	if err != nil {
+		return nil, err
+	}
+	if display == "" {
 		display = username
 	}
 	hash := ""
@@ -247,6 +254,10 @@ func (s *Service) Create(ctx context.Context, username, display, role, password 
 func (s *Service) Update(ctx context.Context, id int64, display, role string, overrides map[string]bool, disabled bool) error {
 	if !ValidRole(role) {
 		return errors.New("unknown role")
+	}
+	display, err := cleanDisplay(display)
+	if err != nil {
+		return err
 	}
 	u, err := s.Get(ctx, id)
 	if err != nil {
@@ -392,4 +403,19 @@ func RandomToken(n int) string {
 func HashToken(t string) []byte {
 	h := sha256.Sum256([]byte(t))
 	return h[:]
+}
+
+// cleanDisplay checks a display name: it is shown to other users and, as
+// the nickname, in comments on Usenet.
+func cleanDisplay(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) > 64 || !utf8.ValidString(s) {
+		return "", ErrBadDisplay
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || r == 0x2028 || r == 0x2029 {
+			return "", ErrBadDisplay
+		}
+	}
+	return s, nil
 }

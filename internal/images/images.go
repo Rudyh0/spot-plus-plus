@@ -37,8 +37,16 @@ const (
 	ThumbWidth = 88
 	FullWidth  = 640
 	maxSource  = 8 << 20
-	maxPixels  = 40_000_000
+	// maxPixels limits what a small file may unpack to: decoding costs
+	// about 8 bytes per pixel, so 16 MP is ~140 MB at most. Spot images are
+	// shown at most 640 pixels wide.
+	maxPixels = 16_000_000
 )
+
+// decodeSlots limits how many images are decoded at the same time, so a
+// page full of spots with huge images cannot exhaust the memory of the
+// machine (a 51 KB PNG can unpack to hundreds of megabytes).
+var decodeSlots = make(chan struct{}, 2)
 
 // ErrNoImage means the spot has no usable image.
 var ErrNoImage = errors.New("no image")
@@ -111,7 +119,13 @@ func (s *Service) load(ctx context.Context, spotID int64, ref spotnet.ImageRef) 
 		}
 		return err
 	}
+	select {
+	case decodeSlots <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	thumb, full, err := Process(raw)
+	<-decodeSlots
 	if err != nil {
 		s.Cache.MarkMissing(ctx, spotID)
 		return ErrNoImage

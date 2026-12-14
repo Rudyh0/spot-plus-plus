@@ -11,7 +11,8 @@ RUN mkdir -p /src/internal/web/dist && npm run build
 
 # --- Server ------------------------------------------------------------------
 # Built for each target architecture, with cgo for the SQLite driver (FTS5).
-FROM golang:1.24-alpine AS server
+# Go 1.27: only the two newest Go releases get security fixes.
+FROM golang:1.27-alpine3.24 AS server
 RUN apk add --no-cache build-base
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -30,7 +31,8 @@ RUN CGO_ENABLED=1 go build -tags sqlite_fts5 -trimpath \
       -o /out/spotpp ./cmd/spotpp
 
 # --- Runtime -----------------------------------------------------------------
-FROM alpine:3.22
+# Same Alpine release as the build image, so the binary links against the same musl.
+FROM alpine:3.24
 RUN apk add --no-cache ca-certificates tzdata su-exec
 COPY --from=server /out/spotpp /usr/local/bin/spotpp
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
