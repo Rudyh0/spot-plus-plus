@@ -11,16 +11,16 @@
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && node scripts/i18n-check.mjs"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tsconfig/svelte": "^5.0.8",
-    "@types/node": "^24.19.2",
-    "svelte": "^5.57.2",
-    "svelte-check": "^4.7.7",
+    "@types/node": "^24.19.5",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
     "typescript": "~6.0.3",
-    "vite": "^8.3.4"
+    "vite": "^8.4.6"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0"
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1"
   }
 }
