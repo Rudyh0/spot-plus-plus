@@ -2,4 +2,4 @@ module github.com/rudyh0/spot-plus-plus
 
 go 1.24
 
-require github.com/mattn/go-sqlite3 v1.14.53
+require github.com/mattn/go-sqlite3 v1.14.55
