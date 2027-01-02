@@ -24,6 +24,7 @@ import (
 	"github.com/rudyh0/spot-plus-plus/internal/events"
 	"github.com/rudyh0/spot-plus-plus/internal/images"
 	"github.com/rudyh0/spot-plus-plus/internal/newznab"
+	"github.com/rudyh0/spot-plus-plus/internal/offer"
 	"github.com/rudyh0/spot-plus-plus/internal/retrieve"
 	"github.com/rudyh0/spot-plus-plus/internal/secrets"
 	"github.com/rudyh0/spot-plus-plus/internal/settings"
@@ -50,6 +51,7 @@ type API struct {
 	Hub       *events.Hub
 	Newznab   *newznab.Handler
 	ArrLog    *ArrLog
+	Offer     *offer.Service
 
 	// SetupToken is required to create the first administrator.
 	SetupToken func() string
@@ -210,6 +212,7 @@ func (a *API) Routes() http.Handler {
 	// Retrieve.
 	user("GET /api/v1/retrieve", "", a.retrieveStatus)
 	user("POST /api/v1/retrieve/run", auth.PermView, a.retrieveRun)
+	user("POST /api/v1/retrieve/comments", auth.PermView, a.retrieveComments)
 	admin("POST /api/v1/retrieve/cancel", a.retrieveCancel)
 	admin("POST /api/v1/retrieve/initial", a.retrieveInitial)
 	admin("POST /api/v1/retrieve/backfill", a.retrieveBackfill)
@@ -235,6 +238,7 @@ func (a *API) Routes() http.Handler {
 	user("GET /api/v1/updates", "", a.updateStatus)
 	admin("POST /api/v1/admin/updates/check", a.updateCheck)
 	admin("POST /api/v1/admin/test/arr", a.testArr)
+	admin("GET /api/v1/admin/offers", a.offers)
 
 	mux.HandleFunc("/api/v1/", func(w http.ResponseWriter, r *http.Request) { a.fail(w, r, errNotFound) })
 	return mux

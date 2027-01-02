@@ -172,6 +172,10 @@ interface RetrieveStatus {
   initial: (Progress & RetrieveSummary) | null
   update: (Progress & RetrieveSummary) | null
   backfill: (Progress & RetrieveSummary) | null
+  /** Quick checks for new spots between two updates. */
+  new: (Progress & RetrieveSummary) | null
+  /** Comments fetched on request. */
+  comments: (Progress & RetrieveSummary) | null
 }
 
 export async function refreshRetrieve() {
@@ -180,7 +184,7 @@ export async function refreshRetrieve() {
     app.nextRun = r.next_run
     app.lastSuccess = r.last_success
     app.lastSuccessSpots = r.last_success_spots || 0
-    for (const k of ['initial', 'update', 'backfill'] as const) {
+    for (const k of ['initial', 'update', 'backfill', 'new', 'comments'] as const) {
       app.retrieve[k] = r[k]
       if (app.user?.admin) app.retrieveAdmin[k] = r[k] as Progress | null
     }
@@ -236,7 +240,7 @@ export function connectEvents(downloads = watchDownloads) {
     if (type === 'download') void refreshBadges()
     listeners.forEach((l) => l(type, data))
   }
-  for (const t of ['retrieve', 'retrieve_admin', 'download']) es.addEventListener(t, handle(t) as EventListener)
+  for (const t of ['retrieve', 'retrieve_admin', 'download', 'offers']) es.addEventListener(t, handle(t) as EventListener)
 }
 
 export function disconnectEvents() {

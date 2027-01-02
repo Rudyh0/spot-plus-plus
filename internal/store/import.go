@@ -109,8 +109,14 @@ func (s *Store) ApplyModeration(ctx context.Context, tx *sql.Tx, cmds []Moderati
 }
 
 // PendingFull returns spots that still need their full article, after afterID.
-func (s *Store) PendingFull(ctx context.Context, afterID int64, limit int) (ids []int64, msgids []string, err error) {
-	rows, err := s.DB.R.QueryContext(ctx, `SELECT id, message_id FROM spots WHERE full_state = 0 AND id > ? ORDER BY id LIMIT ?`, afterID, limit)
+func (s *Store) PendingFull(ctx context.Context, since, afterID int64, limit int) (ids []int64, msgids []string, err error) {
+	q, args := `SELECT id, message_id FROM spots WHERE full_state = 0 AND id > ? ORDER BY id LIMIT ?`, []any{afterID, limit}
+	if since > 0 {
+		// The date index: the recent spots are few, the pending ones may be
+		// millions during a backfill.
+		q, args = `SELECT id, message_id FROM spots INDEXED BY spots_stamp WHERE stamp >= ? AND full_state = 0 AND id > ? ORDER BY id LIMIT ?`, []any{since, afterID, limit}
+	}
+	rows, err := s.DB.R.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -128,9 +134,13 @@ func (s *Store) PendingFull(ctx context.Context, afterID int64, limit int) (ids 
 }
 
 // CountPendingFull returns how many spots wait for their full article.
-func (s *Store) CountPendingFull(ctx context.Context) (int64, error) {
+func (s *Store) CountPendingFull(ctx context.Context, since int64) (int64, error) {
 	var n int64
-	err := s.DB.R.QueryRowContext(ctx, `SELECT count(*) FROM spots WHERE full_state = 0`).Scan(&n)
+	q, args := `SELECT count(*) FROM spots WHERE full_state = 0`, []any{}
+	if since > 0 {
+		q, args = `SELECT count(*) FROM spots INDEXED BY spots_stamp WHERE stamp >= ? AND full_state = 0`, []any{since}
+	}
+	err := s.DB.R.QueryRowContext(ctx, q, args...).Scan(&n)
 	return n, err
 }
 
@@ -370,4 +380,55 @@ func (s *Store) SetCheckpoint(ctx context.Context, tx *sql.Tx, name string, arti
 func (s *Store) DeleteCheckpoints(ctx context.Context, prefix string) error {
 	_, err := s.DB.W.ExecContext(ctx, `DELETE FROM checkpoints WHERE name LIKE ? || '%'`, prefix)
 	return err
+}
+
+// LatestSpotID returns the highest spot ID (0 without spots), or an error.
+func (s *Store) LatestSpotID(ctx context.Context) (int64, error) {
+	var n sql.NullInt64
+	err := s.DB.R.QueryRowContext(ctx, `SELECT max(id) FROM spots`).Scan(&n)
+	return n.Int64, err
+}
+
+// Offerable lists complete spots of a video type (z0 films, z1 series) with
+// an NZB, added after afterID and posted since minStamp, in order of ID. It
+// returns the ID to continue from: never past a recent spot that is still
+// waiting for its details, so that one is listed next time. more means the
+// limit was reached.
+func (s *Store) Offerable(ctx context.Context, z string, afterID, minStamp int64, limit int) (spots []*Spot, upto int64, more bool, err error) {
+	hi, err := s.LatestSpotID(ctx)
+	if err != nil {
+		return nil, afterID, false, err
+	}
+	if hi <= afterID {
+		// Lower when the newest spot was withdrawn: its ID is used again.
+		return nil, hi, false, nil
+	}
+	var pending sql.NullInt64
+	if err := s.DB.R.QueryRowContext(ctx, `SELECT min(id) FROM spots INDEXED BY spots_stamp WHERE full_state = 0 AND id > ? AND id <= ? AND stamp >= ?`, afterID, hi, minStamp).Scan(&pending); err != nil {
+		return nil, afterID, false, err
+	}
+	if pending.Valid {
+		hi = pending.Int64 - 1
+	}
+	rows, err := s.DB.R.QueryContext(ctx, `SELECT `+spotCols+` FROM spots s JOIN spot_texts t ON t.id = s.id
+		WHERE s.id > ? AND s.id <= ? AND +s.category = 0 AND +s.subcat_z = ? AND s.adult = 0 AND s.full_state = 1 AND +s.stamp >= ? AND t.nzb <> ''
+		ORDER BY s.id LIMIT ?`, afterID, hi, z, minStamp, limit)
+	if err != nil {
+		return nil, afterID, false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		sp, err := scanSpot(rows)
+		if err != nil {
+			return nil, afterID, false, err
+		}
+		spots = append(spots, sp)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, afterID, false, err
+	}
+	if len(spots) == limit {
+		return spots, spots[len(spots)-1].ID, true, nil
+	}
+	return spots, hi, false, nil
 }

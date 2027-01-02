@@ -412,3 +412,187 @@ func TestResumeFailedInitialKeepsProgress(t *testing.T) {
 		t.Fatal("ordinary comment missing")
 	}
 }
+
+func TestQuickCheck(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	now := time.Now()
+	addSpot(t, f, "Eerste", "z0", now.Add(-24*time.Hour))
+	var mu sync.Mutex
+	hooks := 0
+	f.m.OnSpots = func() { mu.Lock(); hooks++; mu.Unlock() }
+	if err := f.m.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer f.m.Shutdown(ctx)
+	if _, err := f.m.Enqueue(KindNew, "schedule", 0); err != ErrNotReady {
+		t.Fatalf("before setup: %v", err)
+	}
+	if _, err := f.m.Enqueue(KindInitial, "setup", 0); err != nil {
+		t.Fatal(err)
+	}
+	f.wait(t, KindInitial)
+
+	// Only the spot comes in; the comment waits for its own job.
+	sp := addSpot(t, f, "Tweede", "z0", now.Add(-time.Minute))
+	user, _ := spotnet.NewSigner()
+	c, err := spotnet.BuildComment(user, nil, spotnet.CommentPost{SpotMsgID: sp.MessageID, SpotTitle: "x", Nickname: "Kees", Body: "Top!", Stamp: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.srv.Add("free.usenet", c.MessageID, c.Header, c.Body)
+	if _, err := f.m.Enqueue(KindNew, "schedule", 0); err != nil {
+		t.Fatal(err)
+	}
+	if p := f.wait(t, KindNew); p.Status != StatusCompleted || p.Spots != 1 || p.Percent != 100 {
+		t.Fatalf("quick check: %+v", p)
+	}
+	if n := count(t, f.st, `SELECT count(*) FROM spots WHERE full_state = 1`); n != 2 {
+		t.Fatalf("complete spots: %d", n)
+	}
+	if n := count(t, f.st, `SELECT count(*) FROM comments`); n != 0 {
+		t.Fatalf("comments after a quick check: %d", n)
+	}
+	mu.Lock()
+	if hooks != 1 {
+		t.Fatalf("OnSpots ran %d times", hooks)
+	}
+	mu.Unlock()
+	if _, err := f.m.Enqueue(KindComments, "manual", 0); err != nil {
+		t.Fatal(err)
+	}
+	if p := f.wait(t, KindComments); p.Status != StatusCompleted || p.Comments != 1 {
+		t.Fatalf("comments job: %+v", p)
+	}
+	if n := count(t, f.st, `SELECT comment_count FROM spots WHERE message_id = ?`, sp.MessageID); n != 1 {
+		t.Fatalf("comment count: %d", n)
+	}
+}
+
+func TestQuickCheckSchedule(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	m := &Manager{Now: func() time.Time { return now }}
+	m.lastDone.Store(now.Add(-10 * time.Minute).Unix())
+	m.lastNew.Store(now.Add(-30 * time.Second).Unix())
+	app := settings.App{SetupComplete: true, RetrieveEvery: 15, NewEvery: 2}
+	if d, ok := m.nextNew(app); !ok || d != 90*time.Second {
+		t.Fatalf("next: %v %v", d, ok)
+	}
+	// Failures: 4, 8, 16, 30 and then never more than 30 minutes.
+	for i, want := range []time.Duration{4, 8, 16, 30, 30} {
+		m.newFails.Store(int32(i + 1))
+		if d, _ := m.nextNew(app); d != want*time.Minute-30*time.Second {
+			t.Fatalf("after %d failures: %v", i+1, d)
+		}
+	}
+	for _, a := range []settings.App{
+		{SetupComplete: true, RetrieveEvery: 0, NewEvery: 2},  // manual only
+		{SetupComplete: true, RetrieveEvery: 15, NewEvery: 0}, // off
+		{SetupComplete: true, RetrieveEvery: 5, NewEvery: 5},  // no gain
+		{RetrieveEvery: 15, NewEvery: 2},
+	} {
+		if _, ok := m.nextNew(a); ok {
+			t.Fatalf("scheduled for %+v", a)
+		}
+	}
+}
+
+// Retrieves never overlap: whatever is asked at the same time, only one job
+// uses the news server or stores spots at any moment.
+func TestRetrievesDoNotOverlap(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	now := time.Now()
+	for i := 0; i < 10; i++ {
+		addSpot(t, f, "Oud "+strconv.Itoa(i), "z0", now.Add(-time.Duration(500*24-i)*time.Hour))
+	}
+	for i := 0; i < 5; i++ {
+		addSpot(t, f, "Recent "+strconv.Itoa(i), "z0", now.Add(-time.Duration(30-i)*time.Hour))
+	}
+	var mu sync.Mutex
+	backfilling := make(chan struct{}, 1)
+	busy, used, overlaps := map[string]int{}, map[string]int{}, 0
+	f.m.onUse = func(kind string, d int) {
+		mu.Lock()
+		defer mu.Unlock()
+		busy[kind] += d
+		if d > 0 {
+			used[kind]++
+			for k, n := range busy {
+				if k != kind && n > 0 {
+					overlaps++
+				}
+			}
+			// Make an overlap visible: the backfill is busy for a while
+			// when the other jobs are started.
+			wait := 5 * time.Millisecond
+			if kind == KindBackfill {
+				wait = 150 * time.Millisecond
+				select {
+				case backfilling <- struct{}{}:
+				default:
+				}
+			}
+			mu.Unlock()
+			time.Sleep(wait)
+			mu.Lock()
+		}
+	}
+	if err := f.m.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer f.m.Shutdown(ctx)
+	if _, err := f.m.Enqueue(KindInitial, "setup", 0); err != nil {
+		t.Fatal(err)
+	}
+	f.wait(t, KindInitial)
+	// A job counts as running until just after its result is visible.
+	start := func(kind string) {
+		t.Helper()
+		_, err := f.m.Enqueue(kind, "manual", 0)
+		for i := 0; err == ErrBusy && i < 100; i++ {
+			time.Sleep(20 * time.Millisecond)
+			_, err = f.m.Enqueue(kind, "manual", 0)
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+	}
+	for round := 0; round < 3; round++ {
+		addSpot(t, f, "Nieuw "+strconv.Itoa(round), "z0", now.Add(-time.Minute))
+		if round == 0 {
+			start(KindBackfill)
+			<-backfilling
+		}
+		start(KindNew)
+		start(KindComments)
+		start(KindUpdate)
+		if _, err := f.m.Enqueue(KindNew, "schedule", 0); err != ErrBusy {
+			t.Fatalf("quick check next to an update: %v", err)
+		}
+		if _, err := f.m.Enqueue(KindInitial, "setup", 0); err != ErrBusy {
+			t.Fatalf("first retrieve next to an update: %v", err)
+		}
+		for _, k := range []string{KindNew, KindComments, KindUpdate} {
+			if p := f.wait(t, k); p.Status != StatusCompleted {
+				t.Fatalf("%s: %+v", k, p)
+			}
+		}
+	}
+	if p := f.wait(t, KindBackfill); p.Status != StatusCompleted {
+		t.Fatalf("backfill: %+v", p)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if overlaps > 0 {
+		t.Fatalf("jobs overlapped %d times", overlaps)
+	}
+	for _, k := range []string{KindNew, KindComments, KindUpdate, KindBackfill} {
+		if used[k] == 0 {
+			t.Fatalf("%s was not measured", k)
+		}
+	}
+	if n := count(t, f.st, `SELECT count(*) FROM spots WHERE full_state = 1`); n != 18 {
+		t.Fatalf("spots: %d", n)
+	}
+}

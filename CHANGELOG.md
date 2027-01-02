@@ -6,6 +6,18 @@ All notable changes to Spot++ are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Offer new spots to Radarr and Sonarr right away (Settings › Radarr & Sonarr, off by default). As soon as a retrieve has stored a new film or episode, Spot++ offers it through the app's `release/push` API. The app decides by its own rules (monitored, quality profile, custom formats, size, delay profile, what it already has) and downloads it itself, so there is no waiting for its RSS sync. The best resolution goes first. The settings page and the spot page show what the app decided and why. Spots wait when an app is down (up to 24 hours) and are offered once. Erotica and spots hidden as spam are never offered.
+- Radarr and Sonarr get the NZB through a signed link that works for that one spot only, for 14 days, and contains no API key. The address at which they reach Spot++ is a new setting.
+- New spots are also fetched in between the regular retrieves (Settings › Retrieve & connections): every 2 minutes by default, 1 to 10 minutes or off. Only new spots; comments and spam reports follow the regular schedule. After failures the pause doubles, up to 30 minutes.
+- A button "Refresh comments" on the spot page fetches the comments placed since the last time, and the page shows when that was. Usenet cannot be asked for the comments of one spot, so this brings those of all spots.
+
+### Changed
+
+- Retrieves never overlap: an update, a check for new spots, fetching comments and a first retrieve run one at a time, and filling in older spots steps aside within one request.
+- In an update, the details of new spots are fetched before those of older spots that filling in history left behind.
+
 ## [1.0.0] - 2026-12-14
 
 The first release: a Spotnet web client and Newznab indexer in one container, with SABnzbd, NZBGet, Radarr and Sonarr support.

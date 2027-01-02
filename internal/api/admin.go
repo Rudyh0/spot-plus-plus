@@ -40,6 +40,7 @@ type settingsPatch struct {
 	ConnMaint      *int              `json:"conn_maint"`
 	Groups         *settings.Groups  `json:"groups"`
 	RetrieveEvery  *int              `json:"retrieve_every"`
+	NewEvery       *int              `json:"new_every"`
 	RangeMonths    *int              `json:"range_months"`
 	Backfill       *bool             `json:"backfill"`
 	BackfillTo     *int64            `json:"backfill_to"`
@@ -60,6 +61,7 @@ type settingsPatch struct {
 	Radarr         *settings.ArrApp  `json:"radarr"`
 	Sonarr         *settings.ArrApp  `json:"sonarr"`
 	PublicURL      *string           `json:"public_url"`
+	InternalURL    *string           `json:"internal_url"`
 	Language       *string           `json:"language"`
 	SessionDays    *int              `json:"session_days"`
 	TrustedProxies []string          `json:"trusted_proxies"`
@@ -136,6 +138,12 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 				return badSetting("retrieve_every")
 			}
 			s.RetrieveEvery = *p.RetrieveEvery
+		}
+		if p.NewEvery != nil {
+			if *p.NewEvery < 0 || *p.NewEvery > 60 {
+				return badSetting("new_every")
+			}
+			s.NewEvery = *p.NewEvery
 		}
 		if p.RangeMonths != nil {
 			if s.SetupComplete || s.SetupStage == "retrieving" {
@@ -253,6 +261,21 @@ func (a *API) putSettings(w http.ResponseWriter, r *http.Request) error {
 				}
 			}
 			s.PublicURL = v
+		}
+		if p.InternalURL != nil {
+			v := strings.TrimRight(strings.TrimSpace(*p.InternalURL), "/")
+			if v != "" {
+				u, err := url.Parse(v)
+				if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+					return badSetting("internal_url")
+				}
+			}
+			s.InternalURL = v
+		}
+		// An offered spot links to its NZB, so the apps must know where
+		// Spot++ is.
+		if (s.Radarr.Push || s.Sonarr.Push) && s.InternalURL == "" && s.PublicURL == "" {
+			return apiErr(http.StatusBadRequest, "push_no_address")
 		}
 		if p.Language != nil {
 			if *p.Language != "nl" && *p.Language != "en" {

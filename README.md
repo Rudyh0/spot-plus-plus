@@ -15,6 +15,7 @@ Spot++ reads Spotnet straight from your own Usenet provider, keeps a fast search
 - Saved searches with counts of new results, favorites, download and viewing history per user
 - Incognito mode that keeps activity out of Spot++'s own history, with a rename dialog for downloads
 - SABnzbd and NZBGet integration with category mapping and live download progress
+- Offers new films and episodes to Radarr and Sonarr as soon as they appear on Spotnet; those apps decide by their own quality profile and download them (optional)
 - Newznab API for the Arr stack (`/api`): caps, search, tvsearch, movie, music, book, details and get, matching on IMDb, TVDB and TVMaze IDs
 - Guided first-run setup and a resumable first retrieve with honest progress; scheduled updates and background backfill
 - Multiple users with roles and permissions; all settings managed in the web interface

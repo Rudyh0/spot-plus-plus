@@ -29,6 +29,8 @@ const (
 const (
 	KindInitial  = "initial"
 	KindUpdate   = "update"
+	KindNew      = "new"      // only new spots, between two updates
+	KindComments = "comments" // only new comments, on request
 	KindBackfill = "backfill"
 	KindCleanup  = "cleanup"
 )
@@ -95,6 +97,8 @@ type Progress struct {
 var phaseWeights = map[string]map[string]float64{
 	KindInitial:  {PhaseLocate: .02, PhaseHeaders: .38, PhaseFull: .42, PhaseComments: .10, PhaseModeration: .03, PhaseIndex: .05},
 	KindUpdate:   {PhaseHeaders: .30, PhaseFull: .40, PhaseComments: .25, PhaseModeration: .05},
+	KindNew:      {PhaseHeaders: .40, PhaseFull: .60},
+	KindComments: {PhaseComments: 1},
 	KindBackfill: {PhaseLocate: .02, PhaseHeaders: .45, PhaseFull: .38, PhaseComments: .15},
 }
 
@@ -105,6 +109,10 @@ func phasesFor(kind string) []Phase {
 		names = []string{PhaseLocate, PhaseHeaders, PhaseFull, PhaseComments, PhaseModeration, PhaseIndex}
 	case KindUpdate:
 		names = []string{PhaseHeaders, PhaseFull, PhaseComments, PhaseModeration}
+	case KindNew:
+		names = []string{PhaseHeaders, PhaseFull}
+	case KindComments:
+		names = []string{PhaseComments}
 	case KindBackfill:
 		names = []string{PhaseLocate, PhaseHeaders, PhaseFull, PhaseComments}
 	default:

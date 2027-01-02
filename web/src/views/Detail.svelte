@@ -4,17 +4,19 @@
   import { SMILEYS } from '../lib/smileys'
   import { parseUbb, type UbbNode } from '../lib/ubb'
   import { get, post } from '../lib/api'
-  import { errText, num, t, th } from '../lib/i18n.svelte'
-  import { app, can, codeName, lang, newznabName, pref, toast } from '../lib/state.svelte'
+  import { errText, has, num, t, th } from '../lib/i18n.svelte'
+  import { app, can, codeName, lang, newznabName, onEvent, pref, refreshRetrieve, toast } from '../lib/state.svelte'
   import { fullDate, size, when, whenText } from '../lib/format'
   import { chips, genres, typeOf } from '../lib/spot'
   import { browse, run } from '../lib/browse.svelte'
   import { navigate } from '../lib/router.svelte'
   import { arrTarget, clientName, saveNZB, sendDownload, startDownload, toggleFavorite, ui } from '../lib/ui.svelte'
-  import type { Spot, SpotDetail } from '../lib/types'
+  import { offerPill } from '../lib/offers'
+  import type { Offer, RetrieveSummary, Spot, SpotDetail } from '../lib/types'
 
   let { id }: { id: number } = $props()
   let spot = $state<SpotDetail | null>(null)
+  let offer = $state<Offer | null>(null)
   let more = $state<Spot[]>([])
   let groups = $state<{ spots: string; nzb: string; comments: string; reports: string } | null>(null)
   let error = $state<unknown>(null)
@@ -33,10 +35,11 @@
   const arrLinked = $derived(!!(app.boot?.arr?.radarr || app.boot?.arr?.sonarr))
 
   $effect(() => {
-    get<{ spot: SpotDetail; more_by_poster: Spot[]; groups: typeof groups; arr?: string }>(`/spots/${id}`)
+    get<{ spot: SpotDetail; more_by_poster: Spot[]; groups: typeof groups; arr?: string; offer?: Offer | null }>(`/spots/${id}`)
       .then((r) => {
         ui.arrApp[r.spot.id] = r.arr || ''
         spot = r.spot
+        offer = r.offer || null
         more = r.more_by_poster || []
         groups = r.groups
         const inList = browse.list.find((x) => x.id === id)
@@ -71,13 +74,62 @@
   let cRating = $state(0)
   let cBusy = $state(false)
   let cState = $state('')
+  let cFetchedAt = $state(0)
+  /** The kind of retrieve that is fetching comments now; '' = none. */
+  let cFetching = $state('')
+  /** Set after a click on refresh: the number of comments before it. */
+  let cBefore = -1
   async function loadComments() {
     try {
-      comments = (await get<{ comments: C[] }>(`/spots/${id}/comments`)).comments
+      const r = await get<{ comments: C[]; fetched_at: number; fetching: string }>(`/spots/${id}/comments`)
+      const was = cFetching
+      comments = r.comments
+      cFetchedAt = r.fetched_at
+      cFetching = r.fetching
+      if (spot) spot.comments = r.comments.length
+      if (was && !r.fetching && cBefore >= 0) {
+        const added = r.comments.length - cBefore
+        cBefore = -1
+        await refreshRetrieve()
+        const job = app.retrieve[was]
+        if (job?.status === 'failed') toast(t('comments.refresh_failed', { reason: has('retrieve.errors.' + job.error_code) ? t('retrieve.errors.' + job.error_code) : t('retrieve.errors.internal') }), { kind: 'bad' })
+        else toast(added > 0 ? t('comments.new', { count: added }) : t('comments.no_new'))
+      }
+    } catch (e) {
+      cFetching = ''
+      cBefore = -1
+      toast(errText(e), { kind: 'bad' })
+    }
+  }
+  async function refreshComments() {
+    try {
+      const before = comments?.length ?? 0
+      const r = await post<{ kind: string }>('/retrieve/comments', {})
+      if (!r.kind) {
+        toast(t('comments.fresh'))
+        await loadComments()
+        return
+      }
+      cBefore = before
+      cFetching = r.kind
     } catch (e) {
       toast(errText(e), { kind: 'bad' })
     }
   }
+  // While comments come in, look every second; also when a scheduled
+  // retrieve finishes with this tab open.
+  $effect(() => {
+    if (tab !== 'cmt' || !cFetching) return
+    const iv = setInterval(() => void loadComments(), 1000)
+    return () => clearInterval(iv)
+  })
+  $effect(() =>
+    onEvent((type, data) => {
+      if (type !== 'retrieve' || tab !== 'cmt' || cFetching) return
+      const s = data as RetrieveSummary
+      if (s.status === 'completed' && (s.kind === 'update' || s.kind === 'comments')) void loadComments()
+    }),
+  )
   async function postComment(e: SubmitEvent) {
     e.preventDefault()
     if (!cText.trim()) return
@@ -89,7 +141,6 @@
       cRating = 0
       cState = t('comments.posted')
       await loadComments()
-      if (spot) spot.comments++
     } catch (err) {
       cState = ''
       toast(errText(err), { kind: 'bad' })
@@ -209,6 +260,7 @@
           {#if spot.season >= 0}<dt>{t('spot.season')}</dt><dd>{spot.season}{spot.episode >= 0 ? ' · ' + t('spot.episode') + ' ' + spot.episode : ' (' + t('spot.full_season') + ')'}</dd>{/if}
           {#if spot.year}<dt>{t('spot.year')}</dt><dd>{spot.year}</dd>{/if}
           {#if spot.resolution}<dt>{t('spot.resolution')}</dt><dd>{spot.resolution}</dd>{/if}
+          {#if offer}{@const name = offer.app === 'sonarr' ? 'Sonarr' : 'Radarr'}<dt>{t('spot.offer')}</dt><dd><span class="pill {offerPill(offer.state)}">{t('offers.states.' + offer.state, { app: name })}</span> <span class="hint">{offer.state === 'unknown' ? '' : name + ' · '}{whenText(offer.at)}{#if offer.state !== 'unknown' && offer.reasons.length}<br />{offer.reasons.join(' · ')}{/if}</span></dd>{/if}
         </dl>
         <p class="hint">{t('spot.arr_hint')}</p>
       </aside>
@@ -230,6 +282,10 @@
       {:else if tab === 'cmt'}
         <div class="cols-detail">
           <div class="stack">
+            <div class="spread" style="margin-bottom:8px">
+              <span class="hint" role="status">{#if cFetching}<span class="row-flex" style="gap:8px"><span class="dot run"></span>{t('comments.refreshing')}</span>{:else if comments}{cFetchedAt ? t('comments.fetched_at', { time: whenText(cFetchedAt) }) : t('comments.never')}{/if}</span>
+              <button class="btn btn-sm" onclick={refreshComments} disabled={!!cFetching || !comments}><Icon name="refresh" size={14} />{t('comments.refresh')}</button>
+            </div>
             {#if !comments}<div class="skel" style="height:60px"></div>
             {:else if !comments.length}<p class="hint">{t('comments.none')}</p>
             {:else}

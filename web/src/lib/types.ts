@@ -109,6 +109,16 @@ export interface Spot {
   snippet?: { field: string; text: string }
 }
 
+/** What Radarr or Sonarr decided about a spot that was offered to it. */
+export interface Offer {
+  app: 'radarr' | 'sonarr'
+  spot_id: number
+  title: string
+  state: 'approved' | 'not_fetched' | 'waiting' | 'rejected' | 'unknown' | 'unreadable' | 'failed'
+  reasons: string[]
+  at: number
+}
+
 export interface SpotDetail extends Spot {
   description_html: string
   website: string

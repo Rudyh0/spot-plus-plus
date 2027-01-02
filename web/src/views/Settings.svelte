@@ -2,8 +2,9 @@
   import Icon from '../components/Icon.svelte'
   import { del, get, post, put } from '../lib/api'
   import { errText, has, i18n, num, t } from '../lib/i18n.svelte'
-  import { app, can, loadBoot, pref, refreshRetrieve, refreshUpdates, setPrefs, toast, versionLabel } from '../lib/state.svelte'
-  import type { UpdateStatus } from '../lib/types'
+  import { app, can, loadBoot, onEvent, pref, refreshRetrieve, refreshUpdates, setPrefs, toast, versionLabel } from '../lib/state.svelte'
+  import { offerPill } from '../lib/offers'
+  import type { Offer, UpdateStatus } from '../lib/types'
   import { clock, dateOnly, duration, fullDate, size, whenText } from '../lib/format'
   import { navigate } from '../lib/router.svelte'
   import { clientName, ui } from '../lib/ui.svelte'
@@ -52,7 +53,7 @@
       if (r.secrets) secrets = r.secrets
       toast(msg)
       if ('client_type' in p || 'client_categories' in p || 'radarr' in p || 'sonarr' in p) void loadBoot()
-      if ('retrieve_every' in p) void refreshRetrieve()
+      if ('retrieve_every' in p || 'new_every' in p) void refreshRetrieve()
     } catch (e) {
       toast(errText(e), { kind: 'bad' })
       await loadAdmin()
@@ -175,6 +176,44 @@
     // Address first: a new address removes the key stored for the old one.
     await patch({ [k]: f })
     if (key.trim()) await setSecret(k + '.apikey', key.trim(), true)
+  }
+  // Offering new spots to Radarr and Sonarr.
+  type OfferApp = { active: boolean; last_run: number; error_code: string; error: string; offered: number; approved: number }
+  let offers = $state<{ apps: Record<string, OfferApp>; recent: Offer[] } | null>(null)
+  let offerAddr = $state('')
+  $effect(() => {
+    if (S) offerAddr = S.internal_url || S.public_url || location.origin
+  })
+  const loadOffers = () => get<NonNullable<typeof offers>>('/admin/offers').then((r) => (offers = r)).catch(() => {})
+  $effect(() => {
+    if (!admin || cur !== 'arr') return
+    void loadOffers()
+    const iv = setInterval(() => void loadOffers(), 30_000)
+    const off = onEvent((type) => { if (type === 'offers') void loadOffers() })
+    return () => { clearInterval(iv); off() }
+  })
+  async function setPush(k: string, on: boolean) {
+    await patch({ internal_url: offerAddr.trim(), [k]: { ...S[k], push: on } })
+    await loadOffers()
+  }
+  const appName = (k: string) => (k === 'radarr' ? 'Radarr' : 'Sonarr')
+  function offerText(k: string): string {
+    if (!S[k].enabled) return t('offers.need_link', { app: appName(k) })
+    if (!S[k].push) return t('offers.off')
+    const o = offers?.apps[k]
+    if (o?.error_code) return t('offers.errors.' + o.error_code, { app: appName(k) }) + ' ' + t('offers.retry')
+    if (!o?.offered) return t('offers.waiting')
+    return t('offers.stats', { offered: o.offered, approved: o.approved }) + (o.last_run ? ' · ' + t('offers.checked', { time: clock(o.last_run) }) : '')
+  }
+  // How often new spots come in: the quick checks, or else the schedule.
+  const spotEvery = $derived(!S?.retrieve_every ? 0 : S.new_every > 0 && S.new_every < S.retrieve_every ? S.new_every : S.retrieve_every)
+  const quick = $derived(app.retrieve.new)
+  function quickText(): string {
+    if (!S.retrieve_every) return t('settings.retrieve.quick_manual')
+    const d = t('settings.retrieve.quick_d')
+    if (!S.new_every || !quick?.finished_at) return d
+    if (quick.status === 'failed') return d + ' ' + t('settings.retrieve.quick_failed', { time: clock(quick.finished_at), reason: has('retrieve.errors.' + quick.error_code) ? t('retrieve.errors.' + quick.error_code) : t('retrieve.errors.internal') })
+    return d + ' ' + t('settings.retrieve.quick_last', { time: clock(quick.finished_at), count: quick.spots })
   }
   const typeKeys = ['0z0', '0z1', '0z2', '0z3', '0z4', '1z0', '1z1', '1z2', '1z3', '2', '3']
 
@@ -299,6 +338,7 @@
       </div></section>
       <section class="card"><div class="chead"><h2 class="h3">{t('settings.retrieve.plan')}</h2></div><div class="sect">
         <div class="setrow">{@render row(t('setup.s8.every'), app.nextRun ? t('retrieve.card.next', { time: clock(app.nextRun) }) : '')}<div class="ctl"><select class="input" style="width:200px" value={S.retrieve_every} onchange={(e) => patch({ retrieve_every: +(e.target as HTMLSelectElement).value })}>{#each [5, 15, 30, 60, 0] as v (v)}<option value={v}>{t('settings.every.' + v)}</option>{/each}</select></div></div>
+        <div class="setrow">{@render row(t('settings.retrieve.quick'), quickText())}<div class="ctl"><select class="input" style="width:200px" value={S.new_every} disabled={!S.retrieve_every} onchange={(e) => patch({ new_every: +(e.target as HTMLSelectElement).value })}>{#each [1, 2, 5, 10, 0] as v (v)}<option value={v}>{v ? t('settings.every.' + v) : t('settings.retrieve.quick_off')}</option>{/each}</select></div></div>
         <div class="setrow">{@render row(t('settings.retrieve.backfill'), backfill ? (backfill.done ? t('settings.retrieve.backfill_done') : backfill.percent >= 0 ? t('settings.retrieve.backfill_state', { percent: backfill.percent }) : t('settings.retrieve.backfill_not_started')) + ' · ' + t('settings.retrieve.backfill_low') : '')}<div class="ctl"><label class="switch"><input type="checkbox" checked={S.backfill} onchange={(e) => patch({ backfill: (e.target as HTMLInputElement).checked })} /><span class="tr"></span></label></div></div>
         <div class="setrow">{@render row(t('settings.retrieve.backfill_to'), t('settings.retrieve.backfill_to_d'))}<div class="ctl"><input class="input" type="date" style="width:170px" value={backfillDate} onchange={(e) => { const v = (e.target as HTMLInputElement).value; void patch({ backfill_to: v ? Math.floor(new Date(v).getTime() / 1000) : 0 }) }} /></div></div>
         <div class="setrow">{@render row(t('setup.s8.retention'), t('setup.s8.retention_d'))}<div class="ctl"><select class="input" style="width:200px" value={S.retention_days} onchange={(e) => patch({ retention_days: +(e.target as HTMLSelectElement).value })}>{#each [0, 730, 365, 180] as v (v)}<option value={v}>{t('settings.retention.' + v)}</option>{/each}</select></div></div>
@@ -346,6 +386,26 @@
       {/if}
     {:else if cur === 'arr'}
       <div class="callout" style="margin-bottom:16px"><Icon name="info" size={18} /><span style="font-size:13px">{t('arrlink.intro')}</span></div>
+      <section class="card"><div class="chead"><h2 class="h3">{t('offers.title')}</h2><span class="hint">{t('offers.sub')}</span></div>
+        <p class="sub pad" style="padding-bottom:4px;font-size:13px">{t('offers.intro')}</p>
+        <div class="sect">
+          <div class="setrow">{@render row(t('offers.address'), t('offers.address_d'))}<div class="ctl"><input class="input mono" style="width:260px" bind:value={offerAddr} placeholder="http://spotpp:8384" autocomplete="off" onchange={() => { if (S.radarr.push || S.sonarr.push) void patch({ internal_url: offerAddr.trim() }) }} /></div></div>
+          {#each ['radarr', 'sonarr'] as k (k)}
+            <div class="setrow">{@render row(t(k === 'radarr' ? 'offers.films' : 'offers.series'), offerText(k))}<div class="ctl"><label class="switch"><input type="checkbox" aria-label={t(k === 'radarr' ? 'offers.films' : 'offers.series')} checked={S[k].push && S[k].enabled} disabled={!S[k].enabled} onchange={(e) => setPush(k, e.currentTarget.checked)} /><span class="tr"></span></label></div></div>
+          {/each}
+        </div>
+        <div class="spread pad" style="border-top:1px solid var(--border);padding:14px 20px"><span class="hint">{!spotEvery ? t('offers.every_manual') : spotEvery === 1 ? t('offers.every_one') : t('offers.every', { minutes: spotEvery })}</span><a class="link" style="font-size:13px" href="/settings/retrieve">{t('offers.change')}</a></div>
+      </section>
+      {#if offers && (offers.recent.length || S.radarr.push || S.sonarr.push)}
+        <section class="card"><div class="chead"><h2 class="h3">{t('offers.recent')}</h2><span class="hint">{t('offers.recent_d')}</span></div>
+          {#if offers.recent.some((o) => o.state === 'not_fetched')}<div class="pad" style="padding-bottom:0"><div class="callout bad"><Icon name="alert" size={18} /><span>{t('offers.not_fetched_d', { app: appName(offers.recent.find((o) => o.state === 'not_fetched')!.app) })}</span></div></div>{/if}
+          {#if offers.recent.length}<table class="tbl tstack"><tbody>
+            {#each offers.recent as o (o.app + o.spot_id)}
+              <tr><td><a class="link" href="/spot/{o.spot_id}" style="overflow-wrap:anywhere">{o.title}</a>{#if o.reasons.length}<br /><span class="hint">{o.reasons.join(' · ')}</span>{/if}</td><td class="hint">{appName(o.app)}</td><td class="hint tab">{whenText(o.at)}</td><td class="r"><span class="pill {offerPill(o.state)}">{t('offers.states.' + o.state, { app: appName(o.app) })}</span></td></tr>
+            {/each}
+          </tbody></table>{:else}<p class="hint pad">{t('offers.none')}</p>{/if}
+        </section>
+      {/if}
       {#each ['radarr', 'sonarr'] as k (k)}
         {@const f = arrForm[k]}
         {@const r = arrTest[k]}

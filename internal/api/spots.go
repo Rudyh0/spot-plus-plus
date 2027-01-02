@@ -250,7 +250,7 @@ func (a *API) spotDetail(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"spot": d, "more_by_poster": others,
 		"client": app.Client.Type, "client_category": app.Client.Categories[d.TypeKey],
-		"groups": app.Groups, "arr": arrApp,
+		"groups": app.Groups, "arr": arrApp, "offer": a.Offer.For(d.ID),
 	})
 	return nil
 }
@@ -271,7 +271,7 @@ func (a *API) spotComments(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"comments": list})
+	writeJSON(w, http.StatusOK, map[string]any{"comments": list, "fetched_at": a.Retrieve.CommentsAt(r.Context()), "fetching": a.Retrieve.CommentsRunning()})
 	return nil
 }
 
@@ -547,6 +547,7 @@ const (
 	EventRetrieve      = "retrieve"
 	EventRetrieveAdmin = "retrieve_admin"
 	EventDownload      = "download"
+	EventOffers        = "offers"
 )
 
 // PublishDownload sends a download update to its user.

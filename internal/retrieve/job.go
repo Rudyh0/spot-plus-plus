@@ -111,7 +111,7 @@ func (j *job) pause(ctx context.Context) error {
 	if j.r.kind != KindBackfill {
 		return nil
 	}
-	for j.m.updating.Load() {
+	for j.m.updating.Load() > 0 {
 		j.pool.SetMax(1)
 		select {
 		case <-ctx.Done():
@@ -125,9 +125,48 @@ func (j *job) pause(ctx context.Context) error {
 	return nil
 }
 
+// use marks the job as using the news server or storing what it fetched,
+// until the returned function runs. Jobs never do that at the same time: the
+// others hold the gate for as long as they run (see Manager.execute), and
+// the backfill, which takes days, takes it per request and per block, so it
+// steps aside within one request.
+func (j *job) use() func() {
+	done := func() {}
+	if j.r.kind == KindBackfill {
+		j.m.gate.RLock()
+		done = j.m.gate.RUnlock
+	}
+	if j.m.onUse == nil {
+		return done
+	}
+	j.m.onUse(j.r.kind, 1)
+	return func() { j.m.onUse(j.r.kind, -1); done() }
+}
+
+// retry runs a request to the news server with retries. The pauses between
+// the attempts do not count as use.
+func (j *job) retry(ctx context.Context, fn func() error) error {
+	return withRetry(ctx, j.pool, defaultRetry, func() error {
+		defer j.use()()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return fn()
+	})
+}
+
+// ordered is runOrdered with the workers of the job. fetch must use retry;
+// commit must not.
+func ordered[T any](ctx context.Context, j *job, n int, fetch func(context.Context, int) (T, error), commit func(int, T) error) error {
+	return runOrdered(ctx, n, j.workers(), fetch, func(i int, v T) error {
+		defer j.use()()
+		return commit(i, v)
+	})
+}
+
 // group returns the article range of a group.
 func (j *job) group(ctx context.Context, name string) (low, high int64, err error) {
-	err = withRetry(ctx, j.pool, defaultRetry, func() error {
+	err = j.retry(ctx, func() error {
 		return j.pool.Do(ctx, "", func(c *nntp.Conn) error {
 			var e error
 			_, low, high, e = c.Group(name)
@@ -146,7 +185,7 @@ func (j *job) probe(ctx context.Context, group string, n, high int64) (int64, in
 		if hi > high {
 			hi = high
 		}
-		err := withRetry(ctx, j.pool, defaultRetry, func() error {
+		err := j.retry(ctx, func() error {
 			return j.pool.Do(ctx, group, func(c *nntp.Conn) error {
 				return c.Over(n, hi, func(ov nntp.Overview) error {
 					if stamp == 0 {
@@ -207,7 +246,7 @@ func (j *job) locate(ctx context.Context, group string, target int64) (int64, er
 	// Narrowed down to at most ~100 articles: take the first one that is
 	// dated at or after the target.
 	first := int64(0)
-	err = withRetry(ctx, j.pool, defaultRetry, func() error {
+	err = j.retry(ctx, func() error {
 		first = 0
 		return j.pool.Do(ctx, group, func(c *nntp.Conn) error {
 			return c.Over(lo, hi, func(ov nntp.Overview) error {
@@ -239,7 +278,7 @@ type headerBlock struct {
 func (j *job) fetchHeaderBlock(ctx context.Context, group string, lo, hi int64) (headerBlock, error) {
 	b := headerBlock{low: lo, high: hi}
 	now := j.m.now()
-	err := withRetry(ctx, j.pool, defaultRetry, func() error {
+	err := j.retry(ctx, func() error {
 		b.spots, b.mods = nil, nil
 		return j.pool.Do(ctx, group, func(c *nntp.Conn) error {
 			return c.Over(lo, hi, func(ov nntp.Overview) error {
@@ -296,7 +335,7 @@ func (j *job) headersForward(ctx context.Context, minStamp int64) error {
 	}
 	n := int((total + overBlock - 1) / overBlock)
 	opt := store.ImportOptions{ImportAdult: j.app.ImportAdult, MinStamp: minStamp}
-	err = runOrdered(ctx, n, j.workers(), func(ctx context.Context, i int) (headerBlock, error) {
+	err = ordered(ctx, j, n, func(ctx context.Context, i int) (headerBlock, error) {
 		lo := start + int64(i)*overBlock
 		hi := lo + overBlock - 1
 		if hi > high {
@@ -345,8 +384,20 @@ type fullResult struct {
 	full []*spotnet.Full // nil = unavailable
 }
 
+// recentSpots is how far back a check for new spots looks for spots that
+// still need their details.
+const recentSpots = 48 * time.Hour
+
+// fullSpots fetches the details of spots that only have a header. New spots
+// go first, and OnSpots runs as soon as those are complete: the backfill may
+// have left many older ones. A check for new spots leaves the older ones to
+// the next update.
 func (j *job) fullSpots(ctx context.Context) error {
-	total, err := j.st.CountPendingFull(ctx)
+	var since int64
+	if j.r.kind == KindNew {
+		since = j.m.now().Add(-recentSpots).Unix()
+	}
+	total, err := j.st.CountPendingFull(ctx, since)
 	if err != nil {
 		return err
 	}
@@ -356,6 +407,27 @@ func (j *job) fullSpots(ctx context.Context) error {
 			j.t.seed(PhaseFull, all-pending, all, -1)
 		}
 	}
+	if j.r.kind == KindNew || j.r.kind == KindUpdate {
+		if err := j.fullPass(ctx, j.m.now().Add(-recentSpots).Unix()); err != nil {
+			return err
+		}
+		if j.m.OnSpots != nil {
+			j.m.OnSpots()
+		}
+	}
+	if j.r.kind != KindNew {
+		if err := j.fullPass(ctx, 0); err != nil {
+			return err
+		}
+	}
+	j.t.endPhase(PhaseFull, StateDone)
+	j.t.log("log.phase_done", map[string]any{"phase": PhaseFull})
+	return nil
+}
+
+// fullPass fetches the details of the pending spots posted since a date (0 =
+// all of them).
+func (j *job) fullPass(ctx context.Context, since int64) error {
 	var after int64
 	for {
 		if err := j.pause(ctx); err != nil {
@@ -363,16 +435,16 @@ func (j *job) fullSpots(ctx context.Context) error {
 		}
 		// Work in rounds of a few batches per connection, so new pending
 		// spots (from a parallel phase) are picked up and memory stays small.
-		ids, msgids, err := j.st.PendingFull(ctx, after, fullBatch*j.workers()*4)
+		ids, msgids, err := j.st.PendingFull(ctx, since, after, fullBatch*j.workers()*4)
 		if err != nil {
 			return err
 		}
 		if len(ids) == 0 {
-			break
+			return nil
 		}
 		after = ids[len(ids)-1]
 		n := (len(ids) + fullBatch - 1) / fullBatch
-		err = runOrdered(ctx, n, j.workers(), func(ctx context.Context, i int) (fullResult, error) {
+		err = ordered(ctx, j, n, func(ctx context.Context, i int) (fullResult, error) {
 			lo, hi := i*fullBatch, (i+1)*fullBatch
 			if hi > len(ids) {
 				hi = len(ids)
@@ -406,9 +478,6 @@ func (j *job) fullSpots(ctx context.Context) error {
 			return err
 		}
 	}
-	j.t.endPhase(PhaseFull, StateDone)
-	j.t.log("log.phase_done", map[string]any{"phase": PhaseFull})
-	return nil
 }
 
 func (j *job) fetchFull(ctx context.Context, ids []int64, msgids []string) (fullResult, error) {
@@ -418,7 +487,7 @@ func (j *job) fetchFull(ctx context.Context, ids []int64, msgids []string) (full
 		idx[m] = i
 	}
 	todo := append([]string(nil), msgids...)
-	err := withRetry(ctx, j.pool, defaultRetry, func() error {
+	err := j.retry(ctx, func() error {
 		if len(todo) == 0 {
 			return nil
 		}
@@ -460,7 +529,7 @@ type commentBlock struct {
 
 func (j *job) fetchCommentBlock(ctx context.Context, group string, lo, hi int64) (commentBlock, error) {
 	b := commentBlock{low: lo, high: hi}
-	err := withRetry(ctx, j.pool, defaultRetry, func() error {
+	err := j.retry(ctx, func() error {
 		b.refs, b.arts = nil, nil
 		return j.pool.Do(ctx, group, func(c *nntp.Conn) error {
 			return c.Over(lo, hi, func(ov nntp.Overview) error {
@@ -485,7 +554,7 @@ func (j *job) commentsRange(ctx context.Context, group, cpName string, from, to 
 	}
 	total := to - from + 1
 	n := int((total + overBlock - 1) / overBlock)
-	return runOrdered(ctx, n, j.workers(), func(ctx context.Context, i int) (commentBlock, error) {
+	return ordered(ctx, j, n, func(ctx context.Context, i int) (commentBlock, error) {
 		if err := j.pause(ctx); err != nil {
 			return commentBlock{}, err
 		}
@@ -564,6 +633,11 @@ func (j *job) commentsForward(ctx context.Context) error {
 	if err := j.commentBodies(ctx); err != nil {
 		return err
 	}
+	// Also without new comments: the checkpoint tells when they were last
+	// fetched.
+	if err := j.st.DB.Tx(ctx, func(tx *sql.Tx) error { return j.st.SetCheckpoint(ctx, tx, cpComments, maxI(cp, high)) }); err != nil {
+		return err
+	}
 	j.t.endPhase(PhaseComments, StateDone)
 	j.t.log("log.phase_done", map[string]any{"phase": PhaseComments})
 	return nil
@@ -602,7 +676,7 @@ func (j *job) commentBodies(ctx context.Context) error {
 		}
 		after = ids[len(ids)-1]
 		n := (len(ids) + bodyBatch - 1) / bodyBatch
-		err = runOrdered(ctx, n, j.workers(), func(ctx context.Context, i int) (bodyResult, error) {
+		err = ordered(ctx, j, n, func(ctx context.Context, i int) (bodyResult, error) {
 			lo, hi := i*bodyBatch, (i+1)*bodyBatch
 			if hi > len(ids) {
 				hi = len(ids)
@@ -645,7 +719,7 @@ func (j *job) fetchBodies(ctx context.Context, ids []int64, msgids []string) (bo
 		idx[m] = i
 	}
 	todo := append([]string(nil), msgids...)
-	err := withRetry(ctx, j.pool, defaultRetry, func() error {
+	err := j.retry(ctx, func() error {
 		if len(todo) == 0 {
 			return nil
 		}
@@ -700,14 +774,14 @@ func (j *job) reportsForward(ctx context.Context) error {
 		ids, spots []string
 		stamps     []int64
 	}
-	err = runOrdered(ctx, n, j.workers(), func(ctx context.Context, i int) (rep, error) {
+	err = ordered(ctx, j, n, func(ctx context.Context, i int) (rep, error) {
 		lo := start + int64(i)*overBlock
 		hi := lo + overBlock - 1
 		if hi > high {
 			hi = high
 		}
 		r := rep{low: lo, high: hi}
-		err := withRetry(ctx, j.pool, defaultRetry, func() error {
+		err := j.retry(ctx, func() error {
 			r.ids, r.spots, r.stamps = nil, nil, nil
 			return j.pool.Do(ctx, group, func(c *nntp.Conn) error {
 				return c.Over(lo, hi, func(ov nntp.Overview) error {
@@ -886,12 +960,16 @@ func (j *job) runInitial(ctx context.Context) error {
 	return nil
 }
 
-func (j *job) runUpdate(ctx context.Context) error {
-	floor := j.retentionFloor()
-	if err := j.headersForward(ctx, floor); err != nil {
+// runNew fetches new spots completely, and nothing else.
+func (j *job) runNew(ctx context.Context) error {
+	if err := j.headersForward(ctx, j.retentionFloor()); err != nil {
 		return err
 	}
-	if err := j.fullSpots(ctx); err != nil {
+	return j.fullSpots(ctx)
+}
+
+func (j *job) runUpdate(ctx context.Context) error {
+	if err := j.runNew(ctx); err != nil {
 		return err
 	}
 	if err := j.commentsForward(ctx); err != nil {
@@ -968,7 +1046,7 @@ func (j *job) runBackfill(ctx context.Context) error {
 		if to >= tgt {
 			n := int((to - tgt + overBlock) / overBlock)
 			opt := store.ImportOptions{ImportAdult: j.app.ImportAdult, MinStamp: j.retentionFloor()}
-			err = runOrdered(ctx, n, j.workers(), func(ctx context.Context, i int) (headerBlock, error) {
+			err = ordered(ctx, j, n, func(ctx context.Context, i int) (headerBlock, error) {
 				if err := j.pause(ctx); err != nil {
 					return headerBlock{}, err
 				}

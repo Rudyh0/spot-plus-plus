@@ -60,7 +60,7 @@ func (a *API) PublishProgress(p retrieve.Progress) {
 func (a *API) retrieveStatus(w http.ResponseWriter, r *http.Request) error {
 	u := userFrom(r)
 	out := map[string]any{"next_run": a.Retrieve.NextRun(), "every": a.Settings.Get().RetrieveEvery}
-	for _, k := range []string{retrieve.KindInitial, retrieve.KindUpdate, retrieve.KindBackfill} {
+	for _, k := range []string{retrieve.KindInitial, retrieve.KindUpdate, retrieve.KindBackfill, retrieve.KindNew, retrieve.KindComments} {
 		p, err := a.Retrieve.Last(r.Context(), k)
 		if err != nil {
 			return err
@@ -94,6 +94,8 @@ func retrieveErr(err error) error {
 		return apiErr(http.StatusConflict, "retrieve_busy")
 	case errors.Is(err, retrieve.ErrNotReady):
 		return apiErr(http.StatusConflict, "setup_incomplete")
+	case errors.Is(err, retrieve.ErrCommentsOff):
+		return apiErr(http.StatusConflict, "comments_off")
 	}
 	return err
 }
@@ -104,6 +106,18 @@ func (a *API) retrieveRun(w http.ResponseWriter, r *http.Request) error {
 		return retrieveErr(err)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"job_id": id})
+	return nil
+}
+
+// retrieveComments fetches the comments placed since the last time. Usenet
+// has no way to ask for the comments of one spot, so this brings those of
+// every spot. "kind" is the job to wait for; empty when they are up to date.
+func (a *API) retrieveComments(w http.ResponseWriter, r *http.Request) error {
+	kind, err := a.Retrieve.RefreshComments(r.Context(), userFrom(r).ID)
+	if err != nil {
+		return retrieveErr(err)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"kind": kind})
 	return nil
 }
 
@@ -176,7 +190,7 @@ func (a *API) retrieveBackfill(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *API) retrieveHistory(w http.ResponseWriter, r *http.Request) error {
-	rows, err := a.DB.R.QueryContext(r.Context(), `SELECT id, kind, status, trigger, progress, error, started_at, finished_at FROM jobs WHERE kind <> 'cleanup' ORDER BY id DESC LIMIT 50`)
+	rows, err := a.DB.R.QueryContext(r.Context(), `SELECT id, kind, status, trigger, progress, error, started_at, finished_at FROM jobs WHERE kind NOT IN ('cleanup', 'new') ORDER BY id DESC LIMIT 50`)
 	if err != nil {
 		return err
 	}
@@ -318,6 +332,19 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) error {
 }
 
 // --- Arr ----------------------------------------------------------------------
+
+// offers shows what Radarr and Sonarr decided about the new spots offered
+// to them since the last start.
+func (a *API) offers(w http.ResponseWriter, _ *http.Request) error {
+	st, recent := a.Offer.Overview()
+	writeJSON(w, http.StatusOK, map[string]any{"apps": st, "recent": recent})
+	return nil
+}
+
+// PublishOffers tells administrators that there are new answers.
+func (a *API) PublishOffers() {
+	a.Hub.Publish(events.Event{Type: EventOffers, AdminOnly: true, Data: map[string]any{}}, "")
+}
 
 // ArrLog keeps recent Newznab requests in memory (since the last start).
 type ArrLog struct {

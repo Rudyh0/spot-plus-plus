@@ -26,6 +26,7 @@ import (
 	"github.com/rudyh0/spot-plus-plus/internal/images"
 	"github.com/rudyh0/spot-plus-plus/internal/newznab"
 	"github.com/rudyh0/spot-plus-plus/internal/nntp"
+	"github.com/rudyh0/spot-plus-plus/internal/offer"
 	"github.com/rudyh0/spot-plus-plus/internal/retrieve"
 	"github.com/rudyh0/spot-plus-plus/internal/secrets"
 	"github.com/rudyh0/spot-plus-plus/internal/server"
@@ -62,6 +63,7 @@ type App struct {
 	Images    *images.Service
 	Downloads *downloads.Service
 	Retrieve  *retrieve.Manager
+	Offer     *offer.Service
 	Newznab   *newznab.Handler
 	API       *api.API
 	Handler   http.Handler
@@ -113,12 +115,17 @@ func New(ctx context.Context, opt Options) (*App, error) {
 	nz := newznab.New()
 	nz.Auth, nz.Store, nz.Downloads, nz.Log = a.Auth, a.Store, a.Downloads, log
 	nz.SpamThreshold = func() int { return set.Get().SpamThreshold }
+	nz.SignKey = set.LinkKey
 	a.Newznab = nz
+	a.Offer = &offer.Service{Store: a.Store, Settings: set, Log: log, Link: nz.SignedURL}
+	nz.OnSigned = a.Offer.Taken
+	a.Retrieve.OnSpots = a.Offer.Kick
+	set.OnChange(func(settings.App) { a.Offer.Kick() })
 	arrLog := &api.ArrLog{}
 	a.API = &api.API{
 		Log: log, DB: d, DataDir: opt.DataDir, Secrets: box, Auth: a.Auth, Settings: set, Store: a.Store,
 		Retrieve: a.Retrieve, Downloads: a.Downloads, Images: a.Images, Cache: a.Cache, Usenet: a.Usenet,
-		Hub: a.Hub, Newznab: nz, ArrLog: arrLog, SetupToken: a.setupToken, Backup: a.backup,
+		Hub: a.Hub, Newznab: nz, Offer: a.Offer, ArrLog: arrLog, SetupToken: a.setupToken, Backup: a.backup,
 		Updates: updates.New(func() bool { return set.Get().UpdateCheck }),
 	}
 	nz.BaseURL = a.API.BaseURL
@@ -127,6 +134,7 @@ func New(ctx context.Context, opt Options) (*App, error) {
 		arrLog.Add(uid, api.ArrEntry{At: time.Now().Unix(), Client: ua, Function: fn, Query: q, Results: n, Ms: ms})
 	}
 	a.Downloads.Publish = a.API.PublishDownload
+	a.Offer.Publish = a.API.PublishOffers
 	a.Retrieve.Publish = a.API.PublishProgress
 	a.Retrieve.Cleanup = a.cleanup
 	a.Handler = server.New(log, server.Routes{API: a.API.Routes(), Newznab: nz})
@@ -150,7 +158,8 @@ func (a *App) Start(ctx context.Context) error {
 	if err := a.Retrieve.Start(ctx); err != nil {
 		return err
 	}
-	a.wg.Add(3)
+	a.wg.Add(4)
+	go func() { defer a.wg.Done(); a.Offer.Run(ctx) }()
 	go func() { defer a.wg.Done(); a.Downloads.Run(ctx) }()
 	go func() { defer a.wg.Done(); a.API.Updates.Run(ctx) }()
 	go func() {

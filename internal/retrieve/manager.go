@@ -25,6 +25,14 @@ var ErrBusy = errors.New("a job of this kind is already running")
 // retrieve completed.
 var ErrNotReady = errors.New("the first retrieve has not completed")
 
+// ErrCommentsOff is returned when comments are requested while fetching
+// them is switched off.
+var ErrCommentsOff = errors.New("comments are not fetched")
+
+// maxNewGap is the longest pause between two checks for new spots after
+// failures.
+const maxNewGap = 30 * time.Minute
+
 // Manager runs and schedules jobs.
 type Manager struct {
 	Store    *store.Store
@@ -35,6 +43,9 @@ type Manager struct {
 	Publish func(Progress)
 	// Cleanup runs the daily maintenance (retention, caches, backups).
 	Cleanup func(ctx context.Context) error
+	// OnSpots runs when a job has stored new spots completely (release
+	// name, IDs and NZB references are known). It must not block.
+	OnSpots func()
 	// Now is the clock (tests).
 	Now func() time.Time
 	// Dial overrides the NNTP configuration (tests).
@@ -42,13 +53,24 @@ type Manager struct {
 
 	mu       sync.Mutex
 	running  map[string]*run
-	updating atomic.Bool
+	updating atomic.Int32                 // running updates and checks; the backfill waits
+	work     chan struct{}                // held by every job but the backfill and cleanup
+	gate     sync.RWMutex                 // and this too; the backfill shares it per request
+	onUse    func(kind string, delta int) // tests: a job uses the server or stores
 	wg       sync.WaitGroup
 	ctx      context.Context
 	stop     context.CancelFunc
 	wake     chan struct{}
 	nextRun  atomic.Int64
 	lastDone atomic.Int64
+	lastNew  atomic.Int64 // end of the last check for new spots
+	newFails atomic.Int32 // checks for new spots that failed in a row
+}
+
+// foreground reports whether a kind is part of the regular maintenance. Such
+// jobs run one at a time and go before the backfill.
+func foreground(kind string) bool {
+	return kind == KindUpdate || kind == KindNew || kind == KindComments
 }
 
 type run struct {
@@ -73,6 +95,7 @@ func (m *Manager) Start(parent context.Context) error {
 	m.running = map[string]*run{}
 	m.ctx, m.stop = context.WithCancel(parent)
 	m.wake = make(chan struct{}, 1)
+	m.work = make(chan struct{}, 1)
 	m.mu.Unlock()
 
 	rows, err := m.Store.DB.R.QueryContext(m.ctx, `SELECT id, kind, trigger, progress FROM jobs WHERE status IN ('queued', 'running') ORDER BY id`)
@@ -154,11 +177,11 @@ func (m *Manager) unfinished(kind string) *Progress {
 }
 
 func (m *Manager) enqueue(kind, trigger string, userID int64, carry bool) (int64, error) {
-	if kind != KindInitial && kind != KindUpdate && kind != KindBackfill && kind != KindCleanup {
+	if kind != KindInitial && kind != KindBackfill && kind != KindCleanup && !foreground(kind) {
 		return 0, errors.New("unknown job kind")
 	}
 	app := m.Settings.Get()
-	if (kind == KindUpdate || kind == KindBackfill) && !app.SetupComplete {
+	if (foreground(kind) || kind == KindBackfill) && !app.SetupComplete {
 		return 0, ErrNotReady
 	}
 	m.mu.Lock()
@@ -166,8 +189,23 @@ func (m *Manager) enqueue(kind, trigger string, userID int64, carry bool) (int64
 		m.mu.Unlock()
 		return 0, ErrBusy
 	}
-	if kind == KindUpdate || kind == KindBackfill {
+	if foreground(kind) || kind == KindBackfill {
 		if _, ok := m.running[KindInitial]; ok {
+			m.mu.Unlock()
+			return 0, ErrBusy
+		}
+	}
+	if kind == KindInitial {
+		for k := range m.running {
+			if k != KindCleanup {
+				m.mu.Unlock()
+				return 0, ErrBusy
+			}
+		}
+	}
+	if kind == KindNew {
+		// An update fetches the new spots too.
+		if _, ok := m.running[KindUpdate]; ok {
 			m.mu.Unlock()
 			return 0, ErrBusy
 		}
@@ -204,6 +242,51 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+// RefreshComments fetches the comments placed since the last time. It
+// returns the kind of job that brings them: a running update does so too,
+// and a second request joins the first. An empty kind means they were
+// fetched moments ago.
+func (m *Manager) RefreshComments(ctx context.Context, userID int64) (string, error) {
+	app := m.Settings.Get()
+	if !app.SetupComplete {
+		return "", ErrNotReady
+	}
+	if !app.FetchComments {
+		return "", ErrCommentsOff
+	}
+	if kind := m.CommentsRunning(); kind != "" {
+		return kind, nil
+	}
+	if m.now().Unix()-m.CommentsAt(ctx) < 15 {
+		return "", nil
+	}
+	_, err := m.Enqueue(KindComments, "manual", userID)
+	if err != nil && !(errors.Is(err, ErrBusy) && m.CommentsRunning() != "") {
+		return "", err
+	}
+	return KindComments, nil
+}
+
+// CommentsRunning returns the kind of the running job that fetches
+// comments, or "".
+func (m *Manager) CommentsRunning() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, k := range []string{KindComments, KindUpdate} {
+		if _, ok := m.running[k]; ok {
+			return k
+		}
+	}
+	return ""
+}
+
+// CommentsAt is when the comments were last fetched completely (0 = never).
+func (m *Manager) CommentsAt(ctx context.Context) int64 {
+	var t int64
+	_ = m.Store.DB.R.QueryRowContext(ctx, `SELECT updated_at FROM checkpoints WHERE name = ?`, cpComments).Scan(&t)
+	return t
 }
 
 // Cancel stops a running job of a kind. Its checkpoints stay, so a later
@@ -297,6 +380,15 @@ func (m *Manager) scheduler() {
 			}
 			wait = time.Minute // re-evaluated when the job ends
 		}
+		if due, ok := m.nextNew(app); ok {
+			if due < time.Second {
+				if _, err := m.Enqueue(KindNew, "schedule", 0); err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrNotReady) {
+					m.Log.Warn("check for new spots not started", "err", err)
+				}
+				due = time.Minute // re-evaluated when the job ends
+			}
+			wait = min(wait, due)
+		}
 		if app.SetupComplete && time.Since(lastCleanup) > 24*time.Hour && m.Cleanup != nil {
 			lastCleanup = time.Now()
 			if _, err := m.Enqueue(KindCleanup, "schedule", 0); err != nil && !errors.Is(err, ErrBusy) {
@@ -310,6 +402,22 @@ func (m *Manager) scheduler() {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// nextNew returns how long until the next check for new spots between two
+// updates; ok is false when those checks are off. After failures the pause
+// doubles, so a server that refuses us is not asked every few minutes.
+func (m *Manager) nextNew(app settings.App) (due time.Duration, ok bool) {
+	if !app.SetupComplete || app.NewEvery <= 0 || app.RetrieveEvery <= app.NewEvery {
+		return 0, false
+	}
+	gap := time.Duration(app.NewEvery) * time.Minute
+	for i := int32(0); i < m.newFails.Load() && gap < maxNewGap; i++ {
+		gap *= 2
+	}
+	gap = min(gap, maxNewGap)
+	last := time.Unix(max(m.lastNew.Load(), m.lastUpdateEnd()), 0)
+	return max(last.Add(gap).Sub(m.now()), 0), true
 }
 
 func (m *Manager) lastUpdateEnd() int64 {
@@ -345,8 +453,8 @@ func (m *Manager) launch(id int64, kind, trigger string, resume *Progress) {
 	m.mu.Lock()
 	m.running[kind] = r
 	m.mu.Unlock()
-	if kind == KindUpdate {
-		m.updating.Store(true)
+	if foreground(kind) {
+		m.updating.Add(1)
 	}
 	if resume != nil {
 		r.tracker.log("log.resumed", nil)
@@ -450,13 +558,25 @@ func (m *Manager) finish(ctx context.Context, r *run, err error) {
 	m.mu.Lock()
 	delete(m.running, r.kind)
 	m.mu.Unlock()
-	if r.kind == KindUpdate {
-		m.updating.Store(false)
+	if foreground(r.kind) {
+		m.updating.Add(-1)
 	}
 	if r.kind == KindUpdate || r.kind == KindInitial {
 		m.lastDone.Store(now)
 	}
-	m.Store.InvalidateStats()
+	if r.kind == KindNew {
+		m.lastNew.Store(now)
+		if status == StatusFailed {
+			m.newFails.Add(1)
+		} else {
+			m.newFails.Store(0)
+		}
+	}
+	// Counting a large index takes a while: after a check for new spots the
+	// counts just follow their normal refresh.
+	if r.kind != KindNew && r.kind != KindComments {
+		m.Store.InvalidateStats()
+	}
 	if m.Publish != nil {
 		m.Publish(p)
 	}
@@ -495,6 +615,18 @@ func (m *Manager) execute(ctx context.Context, r *run) (err error) {
 		}
 		return m.Cleanup(ctx)
 	}
+	if r.kind != KindBackfill {
+		// Retrieves never overlap: wait for the one that is running, and for
+		// the request the backfill is busy with.
+		select {
+		case m.work <- struct{}{}:
+			defer func() { <-m.work }()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		m.gate.Lock()
+		defer m.gate.Unlock()
+	}
 	j, err := m.newJob(ctx, r)
 	if err != nil {
 		return err
@@ -505,6 +637,10 @@ func (m *Manager) execute(ctx context.Context, r *run) (err error) {
 		return j.runInitial(ctx)
 	case KindUpdate:
 		return j.runUpdate(ctx)
+	case KindNew:
+		return j.runNew(ctx)
+	case KindComments:
+		return j.commentsForward(ctx)
 	case KindBackfill:
 		return j.runBackfill(ctx)
 	}

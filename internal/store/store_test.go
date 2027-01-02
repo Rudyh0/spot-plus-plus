@@ -282,3 +282,68 @@ func TestNewCountsUsesDateIndex(t *testing.T) {
 		t.Fatalf("plan: %s", plan)
 	}
 }
+
+func TestOfferable(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	mk := func(title string, age time.Duration) int64 {
+		seed(t, s, hdr(title, "P", "", 0, "z0", "a9", 1, age))
+		id, err := s.LatestSpotID(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	full := func(id int64) {
+		if _, err := s.DB.W.Exec(`UPDATE spots SET full_state = 1 WHERE id = ?`, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.DB.W.Exec(`INSERT INTO spot_texts(id, nzb) VALUES (?, '["x@y"]') ON CONFLICT(id) DO UPDATE SET nzb = excluded.nzb`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	since := s.Now().Add(-24 * time.Hour).Unix()
+	a, old, b, c := mk("Film A", time.Hour), mk("Film oud", 100*24*time.Hour), mk("Film B", time.Hour), mk("Film C", time.Hour)
+	full(a)
+	full(c)
+	// B still waits for its details: C comes after it, so it waits too. The
+	// old spot (from filling in history) does not hold anything up.
+	got, upto, more, err := s.Offerable(ctx, "z0", 0, since, 10)
+	if err != nil || len(got) != 1 || got[0].ID != a || upto != b-1 || more {
+		t.Fatalf("with a pending spot: %v upto %d (old %d, b %d) %v %v", got, upto, old, b, more, err)
+	}
+	full(b)
+	got, upto, _, _ = s.Offerable(ctx, "z0", upto, since, 10)
+	if len(got) != 2 || upto != c {
+		t.Fatalf("after the details came: %d spots, upto %d", len(got), upto)
+	}
+	if got, _, _, _ := s.Offerable(ctx, "z1", 0, since, 10); len(got) != 0 {
+		t.Fatal("film listed as a series")
+	}
+	if got, upto, more, _ := s.Offerable(ctx, "z0", 0, since, 1); len(got) != 1 || upto != a || !more {
+		t.Fatalf("limit: %d %d %v", len(got), upto, more)
+	}
+	// SQLite uses the ID of a removed newest spot again: the next spot must
+	// still be offered.
+	if _, err := s.DB.W.Exec(`DELETE FROM spots WHERE id = ?`, c); err != nil {
+		t.Fatal(err)
+	}
+	_, upto, _, _ = s.Offerable(ctx, "z0", c, since, 10)
+	d := mk("Film D", time.Hour)
+	full(d)
+	if got, _, _, _ := s.Offerable(ctx, "z0", upto, since, 10); d != c || len(got) != 1 || got[0].ID != d {
+		t.Fatalf("reused ID %d (removed %d): %d spots from %d", d, c, len(got), upto)
+	}
+	var plan string
+	rows, _ := s.DB.R.Query(`EXPLAIN QUERY PLAN SELECT s.id FROM spots s JOIN spot_texts t ON t.id = s.id WHERE s.id > 5 AND s.id <= 9 AND +s.category = 0 AND +s.subcat_z = 'z0' AND s.adult = 0 AND s.full_state = 1 AND +s.stamp >= 1 AND t.nzb <> '' ORDER BY s.id LIMIT 5`)
+	for rows.Next() {
+		var x, y, z int
+		var d string
+		_ = rows.Scan(&x, &y, &z, &d)
+		plan += d + "\n"
+	}
+	rows.Close()
+	if strings.Contains(plan, "TEMP B-TREE") || strings.Contains(plan, "SCAN") {
+		t.Fatalf("plan:\n%s", plan)
+	}
+}

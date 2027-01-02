@@ -4,6 +4,9 @@ package newznab
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -57,6 +60,11 @@ type Handler struct {
 	// OnRequest is called after an authenticated request (recent requests).
 	OnRequest func(userID int64, userAgent, function, query string, results int, ms int64)
 
+	// SignKey signs the NZB links given to Radarr and Sonarr.
+	SignKey func(ctx context.Context) ([]byte, error)
+	// OnSigned is called when the NZB of a signed link was sent.
+	OnSigned func(spotID int64)
+
 	Limit *auth.Bucket
 }
 
@@ -98,6 +106,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := p.get("apikey")
+	if key == "" && t == "get" && p.get("sig") != "" {
+		h.getSigned(w, p)
+		return
+	}
 	if key == "" {
 		h.fail(w, p, ErrCredentials, "Incorrect user credentials")
 		return
@@ -471,6 +483,75 @@ func (h *Handler) get(w http.ResponseWriter, p params, u *auth.User) {
 		h.fail(w, p, ErrUnknown, "The NZB could not be fetched from Usenet")
 		return
 	}
+	writeNZB(w, d, nzb)
+}
+
+// linkDays is how long a signed link works: long enough for a delay profile.
+const linkDays = 14
+
+func signature(key []byte, guid, exp string) string {
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte("nzb\n" + guid + "\n" + exp))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+// SignedURL returns a link to the NZB of one spot that works without an API
+// key, for an app that is offered the spot. The link stays the same for a
+// spot, and gives access to nothing else.
+func (h *Handler) SignedURL(ctx context.Context, base string, s *store.Spot) (string, error) {
+	key, err := h.SignKey(ctx)
+	if err != nil {
+		return "", err
+	}
+	g := msgIDToGUID(s.MessageID)
+	exp := strconv.FormatInt(min(s.Stamp, time.Now().Unix())+linkDays*86400, 10)
+	q := url.Values{"t": {"get"}, "id": {g}, "exp": {exp}, "sig": {signature(key, g, exp)}}
+	return strings.TrimRight(base, "/") + "/api?" + q.Encode(), nil
+}
+
+// getSigned serves the NZB of a signed link. Errors are plain HTTP errors,
+// so the app that follows the link does not take them for an NZB.
+func (h *Handler) getSigned(w http.ResponseWriter, p params) {
+	ctx, cancel := context.WithTimeout(p.r.Context(), 60*time.Second)
+	defer cancel()
+	g, exp := p.get("id"), p.get("exp")
+	until, err := strconv.ParseInt(exp, 10, 64)
+	if err != nil || h.SignKey == nil {
+		http.Error(w, "invalid link", http.StatusForbidden)
+		return
+	}
+	key, err := h.SignKey(ctx)
+	if err != nil || !hmac.Equal([]byte(signature(key, g, exp)), []byte(p.get("sig"))) || time.Now().Unix() > until {
+		http.Error(w, "invalid or expired link", http.StatusForbidden)
+		return
+	}
+	id, err := h.Store.IDByMessageID(ctx, guidToMsgID(g))
+	if err != nil {
+		http.Error(w, "no such item", http.StatusNotFound)
+		return
+	}
+	d, err := h.Store.Get(ctx, id, 0, 0)
+	if err != nil {
+		http.Error(w, "no such item", http.StatusNotFound)
+		return
+	}
+	nzb, err := h.Downloads.NZB(ctx, d)
+	if errors.Is(err, downloads.ErrNoNZB) {
+		http.Error(w, "the NZB is not on Usenet", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		h.Log.Warn("NZB for a signed link failed", "err", err)
+		http.Error(w, "the NZB could not be fetched from Usenet", http.StatusBadGateway)
+		return
+	}
+	writeNZB(w, d, nzb)
+	if h.OnSigned != nil {
+		h.OnSigned(d.ID)
+	}
+}
+
+func writeNZB(w http.ResponseWriter, d *store.Detail, nzb []byte) {
 	w.Header().Set("Content-Type", "application/x-nzb")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.nzb"`, strings.ReplaceAll(downloads.DefaultName(d), `"`, "")))
 	_, _ = w.Write(nzb)

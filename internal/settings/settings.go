@@ -5,7 +5,9 @@ package settings
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"sync"
@@ -52,6 +54,9 @@ type ArrApp struct {
 	RootFolder     string `json:"root_folder"`
 	Category       string `json:"category"` // the download-client category the app watches
 	Monitor        string `json:"monitor"`  // Radarr: movie | none; Sonarr: future | all | none
+	// Push offers every new film or episode to the app right after the
+	// retrieve; the app decides by its own rules and downloads it itself.
+	Push bool `json:"push"`
 }
 
 // App holds all non-secret settings.
@@ -68,6 +73,7 @@ type App struct {
 	ConnMaint     int    `json:"conn_maint"`
 	Groups        Groups `json:"groups"`
 	RetrieveEvery int    `json:"retrieve_every"` // minutes; 0 = manual only
+	NewEvery      int    `json:"new_every"`      // minutes between checks for new spots only; 0 = off
 	RangeMonths   int    `json:"range_months"`   // first retrieve: 3, 6, 12, 24 or 0 (all)
 	RetrieveFrom  int64  `json:"retrieve_from"`  // unix time the first retrieve starts at
 	Backfill      bool   `json:"backfill"`
@@ -93,7 +99,10 @@ type App struct {
 	Radarr      ArrApp `json:"radarr"`
 	Sonarr      ArrApp `json:"sonarr"`
 
-	PublicURL      string   `json:"public_url"`
+	PublicURL string `json:"public_url"`
+	// InternalURL is where Radarr and Sonarr reach Spot++ for the NZB of an
+	// offered spot, when that differs from PublicURL.
+	InternalURL    string   `json:"internal_url"`
 	Language       string   `json:"language"` // default language for new users
 	SessionDays    int      `json:"session_days"`
 	TrustedProxies []string `json:"trusted_proxies"`
@@ -111,6 +120,7 @@ func Defaults() App {
 		ConnMaint:     4,
 		Groups:        Groups{Spots: "free.pt", NZB: "alt.binaries.ftd", Comments: "free.usenet", Reports: "free.willey"},
 		RetrieveEvery: 15,
+		NewEvery:      2,
 		RangeMonths:   12,
 		Backfill:      true,
 		FetchComments: true,
@@ -144,6 +154,7 @@ const (
 	SecretRadarrKey      = "radarr.apikey"
 	SecretSonarrKey      = "sonarr.apikey"
 	SecretServerKey      = "spotnet.server_key"
+	SecretLinkKey        = "link.sign_key"
 )
 
 // Store caches the settings and writes changes through.
@@ -154,6 +165,9 @@ type Store struct {
 	mu   sync.RWMutex
 	app  App
 	subs []func(App)
+
+	linkMu  sync.Mutex
+	linkKey []byte
 }
 
 // Load reads the settings, filling in defaults.
@@ -266,6 +280,31 @@ func (s *Store) SetSecret(ctx context.Context, name, value string) error {
 	}
 	_, err = s.db.W.ExecContext(ctx, `INSERT INTO secrets(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, name, enc, time.Now().Unix())
 	return err
+}
+
+// LinkKey returns the key that signs NZB links, and makes one on first use
+// (or when the stored one cannot be decrypted anymore).
+func (s *Store) LinkKey(ctx context.Context) ([]byte, error) {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	if s.linkKey != nil {
+		return s.linkKey, nil
+	}
+	if v, err := s.Secret(ctx, SecretLinkKey); err == nil && v != "" {
+		if b, err := hex.DecodeString(v); err == nil && len(b) == 32 {
+			s.linkKey = b
+			return b, nil
+		}
+	}
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	if err := s.SetSecret(ctx, SecretLinkKey, hex.EncodeToString(b)); err != nil {
+		return nil, err
+	}
+	s.linkKey = b
+	return b, nil
 }
 
 // Box exposes the encryption box (for users' private keys).
