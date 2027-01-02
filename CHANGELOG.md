@@ -6,6 +6,10 @@ All notable changes to Spot++ are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
+New films and episodes reach Radarr and Sonarr within minutes of appearing on Spotnet.
+
 ### Added
 
 - Offer new spots to Radarr and Sonarr right away (Settings › Radarr & Sonarr, off by default). As soon as a retrieve has stored a new film or episode, Spot++ offers it through the app's `release/push` API. The app decides by its own rules (monitored, quality profile, custom formats, size, delay profile, what it already has) and downloads it itself, so there is no waiting for its RSS sync. The best resolution goes first. The settings page and the spot page show what the app decided and why. Spots wait when an app is down (up to 24 hours) and are offered once. Erotica and spots hidden as spam are never offered.
@@ -89,5 +93,6 @@ The first release: a Spotnet web client and Newznab indexer in one container, wi
 - Web app (Svelte 5) following the approved prototype: setup wizard with setup code, first-retrieve progress, overview, spot browser with strict search and selectable search fields, filters, preview, spot pages, downloads, history, favorites, saved searches, settings, users, Arr & API page and help. Dutch and English, desktop, tablet and phone, keyboard shortcuts.
 - `spotpp devnntp`: a local test news server with generated test spots.
 
-[Unreleased]: https://github.com/Rudyh0/spot-plus-plus/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Rudyh0/spot-plus-plus/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Rudyh0/spot-plus-plus/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Rudyh0/spot-plus-plus/releases/tag/v1.0.0
